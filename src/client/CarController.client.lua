@@ -178,7 +178,7 @@ end
 
 -- getting in and out: bound all the time, but it only takes the key near your car
 local function onEnterExit(_, state)
-	if state ~= Enum.UserInputState.Begin then
+	if state ~= Enum.UserInputState.Begin or CarState.MenuOpen then
 		return Enum.ContextActionResult.Pass
 	end
 	if driving or (car and CarState.Near) then

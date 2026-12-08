@@ -84,15 +84,23 @@ end
 local function toggleSettings()
 	toggle(settingsMenu, spawnMenu)
 end
-SideButtons.Build(gui, toggleCars, toggleSettings)
-for action, fn in { CarsMenu = toggleCars, SettingsMenu = toggleSettings } do
-	ContextActionService:BindActionAtPriority(action, function(_, state)
-		if state == Enum.UserInputState.Begin then
-			fn()
-		end
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value, Controls.ByAction[action].Pad)
+local sideButtons = SideButtons.Build(gui, toggleCars, toggleSettings)
+-- the menu keys: the player's own (C and P by default) and the D-pad
+local function bindMenus()
+	for action, fn in { CarsMenu = toggleCars, SettingsMenu = toggleSettings } do
+		ContextActionService:UnbindAction(action)
+		ContextActionService:BindActionAtPriority(action, function(_, state)
+			if settingsMenu.Listening then
+				return Enum.ContextActionResult.Pass -- (that key is being bound to something)
+			end
+			if state == Enum.UserInputState.Begin then
+				fn()
+			end
+			return Enum.ContextActionResult.Sink
+		end, false, Enum.ContextActionPriority.High.Value, Settings.Key(action), Controls.ByAction[action].Pad)
+	end
 end
+bindMenus()
 
 -- "get in" hint, bottom middle, when you're on foot by your car
 local hint = UI.panel({
@@ -138,9 +146,14 @@ local function showCar(physics)
 end
 Settings.Changed.Event:Connect(function()
 	refreshHint()
+	bindMenus()
+	sideButtons:Refresh()
 	if CarState.Physics and CarState.Driving then
 		showCar(CarState.Physics)
 	end
+end)
+UserInputService.LastInputTypeChanged:Connect(function()
+	sideButtons:Refresh()
 end)
 
 CarState.Pressed.Event:Connect(function(action, worked)

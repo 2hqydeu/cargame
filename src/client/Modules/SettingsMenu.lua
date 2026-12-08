@@ -12,7 +12,7 @@ local Settings = require(script.Parent:WaitForChild("Settings"))
 local SettingsMenu = {}
 SettingsMenu.__index = SettingsMenu
 
-local ROW = 34
+local ROW = 31
 
 local function heading(parent, order, text)
 	UI.label({
@@ -30,7 +30,7 @@ end
 function SettingsMenu.Build(parent)
 	local self = setmetatable({}, SettingsMenu)
 	self.KeyButtons = {}
-	local window, body, close = UI.window(parent, "SETTINGS", Vector2.new(480, 600))
+	local window, body, close = UI.window(parent, "SETTINGS", Vector2.new(480, 640))
 	self.Window = window
 	close.MouseButton1Click:Connect(function()
 		self:Close()

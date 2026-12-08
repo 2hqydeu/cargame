@@ -56,9 +56,11 @@ CarConfig.Cars = {
 		-- pushed too hard mostly runs wide; but a lift, a stab of the handbrake or too much
 		-- throttle in a low gear can still swing the tail (the user wants oversteer to be
 		-- possible, just not easy).
+		-- (Grip was 96/102: about 2.8 g at this scale, and the user took every corner at 70
+		-- mph without braking. Now about 1.6 g: a sporty car on good tires.)
 		Tires = {
-			Grip = 96, -- most sideways push the front tires give (studs/s²)
-			RearGrip = 102,
+			Grip = 58, -- most sideways push the front tires give (studs/s²)
+			RearGrip = 62,
 			PeakSlip = 7, -- degrees of slip where the front's grip peaks
 			RearPeakSlip = 6, -- and the rear's (lower is a stiffer, more planted rear)
 			Slide = 0.86, -- share of grip left once a tire is sliding past its peak
@@ -78,7 +80,7 @@ CarConfig.Cars = {
 		},
 
 		Brakes = {
-			Accel = 72, -- studs/s²
+			Accel = 54, -- studs/s² (about what the tires can take)
 			FrontShare = 0.6,
 			Handbrake = 0.42, -- rear grip left while the handbrake is held
 		},
@@ -168,7 +170,10 @@ CarConfig.Mods = {
 --   Push                    the throttle's extra push along the nose (studs/s²): power
 --                           pulls the car the way it points
 --   ScrubShare              how much of the friction's slowing (along the path) is kept:
---                           at 1, wide drifts lost "almost all speed" (round seven)
+--                           at 1, wide drifts lost "almost all speed" (round seven); at
+--                           0.35 the car kept its speed but ran wide of the line, "not
+--                           going in the direction I'm trying to drift" (round eight:
+--                           0.55, with more Grip to bend the path)
 -- Round six (2026-12-08: "you have to be at pretty high speeds to begin drifting", and
 -- the momentum didn't shift the right way next to CarX): drifts start from 10 km/h, and
 -- momentum is real sliding friction plus a push along the nose, instead of the path
@@ -190,7 +195,7 @@ CarConfig.Mods = {
 -- holding into a drift keeps rotating it, and past SpinAngle you spin out for real (the
 -- user wants 180s and 360s possible, just not easy).
 CarConfig.DriftKit = {
-	Tires = { RearGrip = 88, RearPeakSlip = 7, Slide = 0.8, Combined = 0.65 },
+	Tires = { RearGrip = 54, RearPeakSlip = 7, Slide = 0.8, Combined = 0.65 },
 	Steering = { MaxAngle = 45, MinAngle = 12, FalloffKmh = 80, Speed = 7 },
 	Engine = { Power = 2.2 },
 	Stability = { MaxAngle = 30, Strength = 2.5, SpinAngle = 60 },
@@ -202,7 +207,7 @@ CarConfig.DriftKit = {
 		ExitAngle = 6,
 		Kick = 1.6,
 		PowerKick = 1.1,
-		Grip = 40,
+		Grip = 50,
 		OffThrottleGrip = 40,
 		MaxBend = 2.4,
 		PowerAngle = 0.35,
@@ -216,8 +221,8 @@ CarConfig.DriftKit = {
 		SpinAngle = 100,
 		YawResponse = 7,
 		MaxYawAccel = 7,
-		Push = 16,
-		ScrubShare = 0.35,
+		Push = 15,
+		ScrubShare = 0.55,
 	},
 }
 

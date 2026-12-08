@@ -106,8 +106,17 @@ local function step(dt)
 	-- looking up from low down, aim at the car's belly instead of the road ahead
 	local low = math.clamp(-(PITCH + orbitPitch) / 0.5, 0, 1)
 	ahead = ahead:Lerp(focus + Vector3.new(0, -2, 0), low)
+	-- the sense of speed: the view widens from 30 km/h up, and a faint rumble shakes it at
+	-- speed (the user found 70 mph didn't feel like 70)
+	local fast = math.clamp((kmh - 60) / 140, 0, 1)
+	if fast > 0 then
+		local t = os.clock() * 11
+		local shake = Vector3.new(math.noise(t, 1.3), math.noise(t, 7.1), math.noise(t, 4.7)) * (0.09 * fast)
+		want += shake
+		ahead += shake * 0.5
+	end
 	camera.CFrame = CFrame.lookAt(want, ahead)
-	local targetFov = 70 + 14 * math.clamp((kmh - 40) / 170, 0, 1)
+	local targetFov = 70 + 20 * math.clamp((kmh - 30) / 150, 0, 1)
 	fov += (targetFov - fov) * (1 - math.exp(-dt * 3))
 	camera.FieldOfView = fov
 end
