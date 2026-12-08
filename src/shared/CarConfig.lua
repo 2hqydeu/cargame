@@ -59,9 +59,10 @@ CarConfig.Cars = {
 		-- throttle in a low gear can still swing the tail (the user wants oversteer to be
 		-- possible, just not easy).
 		-- (Grip was 96/102, about 2.8 g at this scale: the user took every corner at 70 mph
-		-- without braking. At 58/62, 1.6 g, it "hardly turns at all". Now about 1.9 g.)
+		-- without braking. At 58/62, 1.6 g, it "hardly turns at all". Now 70/70, about 2 g,
+		-- with the steering assist keeping the fronts at their peak.)
 		Tires = {
-			Grip = 66, -- most sideways push the front tires give (studs/s²)
+			Grip = 70, -- most sideways push the front tires give (studs/s²)
 			RearGrip = 70,
 			PeakSlip = 7, -- degrees of slip where the front's grip peaks
 			RearPeakSlip = 6, -- and the rear's (lower is a stiffer, more planted rear)
@@ -78,8 +79,9 @@ CarConfig.Cars = {
 			MaxAngle = 34, -- degrees at a standstill
 			MinAngle = 9, -- what's left at high speed
 			FalloffKmh = 70,
-			Speed = 6, -- how fast the wheels turn in (slower at speed)
+			Speed = 7, -- how fast the wheels turn in (slower at speed)
 			Return = 8, -- and back
+			Assist = 1.3, -- never more lock than the grip can use (CarPhysics' steering assist)
 		},
 
 		Brakes = {

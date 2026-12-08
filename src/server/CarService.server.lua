@@ -226,8 +226,13 @@ local function unseat(player, car)
 		setHidden(character, false)
 		local at = exitSpot(car, character)
 		local look = car:GetPivot().LookVector * Vector3.new(1, 0, 1)
-		root.CFrame = CFrame.lookAt(at, at + (look.Magnitude > 0.1 and look.Unit or Vector3.new(0, 0, -1)))
+		local cf = CFrame.lookAt(at, at + (look.Magnitude > 0.1 and look.Unit or Vector3.new(0, 0, -1)))
+		root.CFrame = cf
 		root.AssemblyLinearVelocity = Vector3.zero
+		-- the player's own screen moves them too: their character is theirs to simulate,
+		-- and the server's move alone got lost (tested: they stood up inside the cabin
+		-- and were pushed out onto the roof)
+		remotes.EnterExit:FireClient(player, cf)
 	end
 end
 
@@ -362,17 +367,29 @@ local function onCharacter(player, character)
 				end
 			end
 		end)
+		-- (Players.CharacterAutoLoads is off, so respawning after a death is ours)
+		humanoid.Died:Connect(function()
+			task.wait(Players.RespawnTime)
+			if player.Parent and player.Character == character then
+				player:LoadCharacter()
+			end
+		end)
 	end
 end
 
 local function onPlayer(player)
-	Progress.Load(player)
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(player, character)
 	end)
-	if player.Character then
+	-- Characters only load once the track (and its paddock spawn) exists: with
+	-- CharacterAutoLoads on, the first player appeared before it, at the map's middle,
+	-- on the bridge.
+	if not player.Character then
+		task.spawn(player.LoadCharacter, player)
+	else
 		task.spawn(onCharacter, player, player.Character)
 	end
+	Progress.Load(player)
 end
 Players.PlayerAdded:Connect(onPlayer)
 for _, player in Players:GetPlayers() do

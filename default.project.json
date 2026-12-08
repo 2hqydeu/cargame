@@ -32,6 +32,11 @@
     "ServerScriptService": {
       "$path": "src/server"
     },
+    "Players": {
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
     "StarterPlayer": {
       "$properties": {
         "NameDisplayDistance": 0,

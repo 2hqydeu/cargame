@@ -287,6 +287,15 @@ function CarPhysics:Step(dt, input)
 	-- steered by the drift block below, not by the tires.
 	local st = tune.Steering
 	local lock = st.MinAngle + (st.MaxAngle - st.MinAngle) / (1 + (self.Kmh / st.FalloffKmh) ^ 1.6)
+	-- Steering assist: no more lock than the front tires can use at this speed (the turn
+	-- the grip allows, plus Assist x the peak slip). A held key used to turn the wheels
+	-- 19 degrees at 70 mph: the fronts slid, the car ran wide and scrubbed speed
+	-- (measured 1.4 g of a possible 1.9), and the user called it "stiff as hell".
+	if st.Assist and speed > 10 then
+		local wheelbase = math.abs(tune.Wheels.Front - tune.Wheels.Rear)
+		local useful = math.deg(math.atan(wheelbase * tune.Tires.Grip / (speed * speed))) + tune.Tires.PeakSlip * st.Assist
+		lock = math.min(lock, useful)
+	end
 	local target = input.Steer * math.rad(lock)
 	local rate = input.Steer ~= 0 and st.Speed / (1 + self.Kmh / 120) or st.Return
 	if self.Drifting then

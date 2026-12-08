@@ -46,7 +46,28 @@ local function down(action)
 	return a.Alt ~= nil and UserInputService:IsKeyDown(a.Alt)
 end
 
+-- Studio only: a test drive. While the Player's TestDrive attribute holds
+-- "throttle,brake,steer,handbrake" (say "1,0,0.5,0"), it drives instead of the keys, and
+-- the car shows its state in Test_ attributes (local to this screen). For driving tests
+-- run through Studio's assistant.
+local IS_STUDIO = RunService:IsStudio()
+local function testInput()
+	local test = IS_STUDIO and player:GetAttribute("TestDrive")
+	if type(test) ~= "string" then
+		return nil
+	end
+	local t, b, s, h = string.match(test, "^([%d%.%-]+),([%d%.%-]+),([%d%.%-]+),([%d%.%-]+)$")
+	if not t then
+		return nil
+	end
+	return { Throttle = tonumber(t), Brake = tonumber(b), Steer = tonumber(s), Handbrake = tonumber(h) == 1 }
+end
+
 local function readInput()
+	local test = testInput()
+	if test then
+		return test
+	end
 	if UserInputService:GetFocusedTextBox() or CarState.MenuOpen then
 		return { Throttle = 0, Brake = 0, Steer = 0, Handbrake = handbrake }
 	end
@@ -90,6 +111,15 @@ local function onStep(dt)
 	end
 	if not chassis.Anchored then
 		physics:Step(dt, driving and readInput() or PARKED)
+	end
+	if IS_STUDIO and player:GetAttribute("TestDrive") then
+		car:SetAttribute("Test_Gear", physics.Gear)
+		car:SetAttribute("Test_Rpm", math.floor(physics.Rpm))
+		car:SetAttribute("Test_Kmh", physics.FlatKmh or physics.Kmh)
+		car:SetAttribute("Test_Slide", math.deg(physics.SlideAngle or 0))
+		car:SetAttribute("Test_Drifting", physics.Drifting == true)
+		car:SetAttribute("Test_Steer", math.deg(physics.SteerAngle))
+		car:SetAttribute("Test_Grounded", physics.Grounded)
 	end
 
 	-- how far you are from your car (for getting in, and the hint)
@@ -318,6 +348,22 @@ if player.Character then
 	task.spawn(watchCharacter, player.Character)
 end
 player.CharacterRemoving:Connect(stopDriving)
+
+-- getting out: the server says where you stand (by the door), and you move there
+remotes.EnterExit.OnClientEvent:Connect(function(cf)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (humanoid and root and typeof(cf) == "CFrame") then
+		return
+	end
+	humanoid.Sit = false
+	for _ = 1, 3 do -- (again over a few frames, in case the seat let go late)
+		root.CFrame = cf
+		root.AssemblyLinearVelocity = Vector3.zero
+		RunService.Heartbeat:Wait()
+	end
+end)
 
 Settings.Changed.Event:Connect(function()
 	bindEnterExit()

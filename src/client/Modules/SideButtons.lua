@@ -20,6 +20,7 @@ local WIDTH = 168
 
 local function keyedButton(parent, order, text, action)
 	local b = UI.button({
+		Name = action,
 		LayoutOrder = order,
 		Size = UDim2.new(1, 0, 0, 40),
 		Text = text,

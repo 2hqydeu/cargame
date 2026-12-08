@@ -47,6 +47,8 @@ rescale()
 
 local speedo = Speedometer.Build(gui)
 local keys = Keybinds.Build(gui)
+speedo:SetVisible(false) -- (until you drive: they showed on foot at the start)
+keys:SetVisible(false)
 local cash = CashDisplay.Build(gui)
 local spawnMenu = SpawnMenu.Build(gui)
 local settingsMenu = SettingsMenu.Build(gui)
