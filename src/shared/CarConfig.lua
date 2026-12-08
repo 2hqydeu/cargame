@@ -138,23 +138,44 @@ CarConfig.Mods = {
 	DriftKit = { Default = false },
 }
 
--- The drift kit. The rear lets go before the front (lower rear grip) and the throttle eats
--- most of its sideways grip, so power or a tap of the handbrake swings the tail out, and
--- lifting off brings it back. Then three helpers make it holdable rather than a spin:
---   * Drift.CounterSteer: the front wheels turn toward where the car is going by that
---     share of the slide angle (up to MaxAssist degrees), so letting go of the steering
---     holds the drift; steering trims it (into the turn tightens, away straightens).
---   * Stability.MaxAngle: past 50 degrees of slide the spin is taken away.
---   * Drift.Push: on the throttle past PushFrom degrees, a push along the way the car is
---     going (studs/s²) makes up for the speed the sideways tires scrub off.
--- (The first drift kit was only a slippery rear; the user called it unplayable.)
+-- The drift kit: an arcade drift (CarPhysics' drift block). Out of a drift the car grips
+-- much like the stock one, a little looser. A drift starts from the handbrake above
+-- MinKmh (with a Kick of turn, rad/s, toward your steering), from full throttle and full
+-- lock held PowerTime seconds above PowerKmh (PowerKick), or once the car slides past
+-- EnterAngle degrees; it ends under ExitAngle. In a drift:
+--   Grip / OffThrottleGrip  how fast where you're going swings toward the nose (studs/s²
+--                           of sideways push): lifting straightens you out
+--   PowerAngle              how much the throttle grows the angle
+--   SteerRate               rad/s of turn from the steering (into the turn tightens)
+--   MaxAngle, LimitGain     the most angle (degrees), and how firmly it's held there
+--   YawResponse             how quickly the turning follows (higher is twitchier)
+--   Scrub, Push             speed lost to the slide (per second, fully sideways) and the
+--                           throttle's push back (studs/s²)
+-- History: a slippery rear ("dog shit"), then counter-steer helpers on the tire model
+-- ("too stiff at times, then way too sharp, not flowy"); this one is the third.
 CarConfig.DriftKit = {
-	Tires = { Grip = 100, RearGrip = 72, RearPeakSlip = 9, Slide = 0.74, Combined = 0.9 },
-	Steering = { MaxAngle = 55, MinAngle = 24, FalloffKmh = 80, Speed = 8, Return = 10 },
-	Engine = { Power = 2.4 },
-	Brakes = { Handbrake = 0.3 },
-	Stability = { MaxAngle = 50, Strength = 6 },
-	Drift = { CounterSteer = 0.85, MaxAssist = 45, Push = 9, PushFrom = 8 },
+	Tires = { RearGrip = 94, RearPeakSlip = 7, Slide = 0.8, Combined = 0.55 },
+	Steering = { MaxAngle = 45, MinAngle = 8, FalloffKmh = 60 },
+	Engine = { Power = 2.2 },
+	Stability = { MaxAngle = 22, Strength = 4 },
+	Drift = {
+		MinKmh = 25,
+		PowerKmh = 35,
+		PowerTime = 0.25,
+		EnterAngle = 12,
+		ExitAngle = 6,
+		Kick = 1.1,
+		PowerKick = 0.7,
+		Grip = 62,
+		OffThrottleGrip = 55,
+		PowerAngle = 0.35,
+		SteerRate = 1.7,
+		MaxAngle = 48,
+		LimitGain = 5,
+		YawResponse = 4.5,
+		Scrub = 0.22,
+		Push = 8,
+	},
 }
 
 local function copy(t)

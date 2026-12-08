@@ -5,9 +5,12 @@
 --
 -- Tires: sideways grip rises with slip angle up to PeakSlip, then falls to Slide of
 -- itself, so a tire pushed past its peak lets go and stays loose until it slows its
--- slide. The throttle and brakes get first claim on a tire's grip and the sideways
--- push gets what's left, so power on a rear-drive car swings the tail out. That's
--- the whole drift kit: lower rear grip, a lower Slide, more lock (CarConfig.DriftKit).
+-- slide. The throttle and brakes get first claim on a tire's grip and eat into the
+-- sideways push by Combined.
+--
+-- Drifting (the drift kit, tune.Drift) is an arcade drift on top: once a drift starts
+-- (_driftState), the tires stop pushing sideways and the drift block steers the car,
+-- smoothly, from your steering and throttle (see the comment there).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -48,6 +51,9 @@ function CarPhysics.new(model, tune)
 	self.Limiter = false
 	self.Spinning = false
 	self.Grounded = 0
+	self.Drifting = false
+	self.DriftBlend = 0
+	self.SlideAngle = 0
 	self.Wheels = {}
 	for _, name in WHEELS do
 		local front = string.sub(name, 1, 1) == "F"
@@ -176,6 +182,56 @@ function CarPhysics:_autoBox(input)
 	return throttle, brake
 end
 
+-- The drift state (drift kit). A drift starts from the handbrake at speed (with a kick
+-- of turn toward where you're steering), from full throttle and full lock held a
+-- moment (a smaller kick), or by itself once the car slides past EnterAngle. It ends
+-- once the slide is under ExitAngle for a moment with the handbrake off, or when the
+-- car slows right down. DriftBlend eases in fast and out slowly, so grip comes back
+-- smoothly instead of snapping.
+function CarPhysics:_driftState(dt, input, slideAngle)
+	local d = self.Tune.Drift
+	local kmh = self.Kmh
+	local steer = input.Steer
+	self.DriftTime = (self.DriftTime or 0) + dt
+	if not self.Drifting then
+		local start, kick = false, 0
+		if input.Handbrake and kmh > d.MinKmh then
+			start, kick = true, d.Kick
+		elseif input.Throttle > 0.85 and math.abs(steer) > 0.85 and kmh > d.PowerKmh then
+			self.PowerHold = (self.PowerHold or 0) + dt
+			if self.PowerHold > d.PowerTime then
+				start, kick = true, d.PowerKick
+			end
+		else
+			self.PowerHold = 0
+		end
+		if kmh > d.MinKmh and math.abs(slideAngle) > math.rad(d.EnterAngle) then
+			start = true
+		end
+		if start then
+			self.Drifting = true
+			self.DriftTime = 0
+			self.ExitTimer = 0
+			self.PowerHold = 0
+			if kick > 0 and steer ~= 0 then
+				self.KickPending = -math.sign(steer) * kick
+			end
+		end
+	elseif kmh < d.MinKmh * 0.5 then
+		self.Drifting = false
+	elseif self.DriftTime > 0.6 and math.abs(slideAngle) < math.rad(d.ExitAngle) and not input.Handbrake then
+		self.ExitTimer = (self.ExitTimer or 0) + dt
+		if self.ExitTimer > 0.35 then
+			self.Drifting = false
+		end
+	else
+		self.ExitTimer = 0
+	end
+	local want = self.Drifting and 1 or 0
+	local rate = self.Drifting and 8 or 2.5
+	self.DriftBlend = (self.DriftBlend or 0) + (want - (self.DriftBlend or 0)) * math.min(1, rate * dt)
+end
+
 -- input: Throttle 0..1, Brake 0..1, Steer -1..1 (right is +), Handbrake bool
 function CarPhysics:Step(dt, input)
 	local chassis = self.Chassis
@@ -198,21 +254,27 @@ function CarPhysics:Step(dt, input)
 	local slideAngle = speed > 3 and math.atan2(vSide, speed) or 0
 	self.SlideAngle = slideAngle
 
-	-- steering: less lock, turned in more slowly, the faster you go. With the drift kit
-	-- the front wheels also turn toward where the car is going (counter-steer), so
-	-- holding a direction holds a drift instead of spinning.
-	local st = tune.Steering
+	-- drifting (drift kit only): starts, holds and ends the drift state
 	local drift = tune.Drift
+	if drift then
+		self:_driftState(dt, input, slideAngle)
+	else
+		self.Drifting, self.DriftBlend = false, 0
+	end
+	local blend = drift and self.DriftBlend or 0
+
+	-- steering: less lock, turned in more slowly, the faster you go. Mid-drift the front
+	-- wheels show counter-steer (toward where the car is going): the drift itself is
+	-- steered by the drift block below, not by the tires.
+	local st = tune.Steering
 	local lock = st.MinAngle + (st.MaxAngle - st.MinAngle) / (1 + (self.Kmh / st.FalloffKmh) ^ 1.6)
 	local target = input.Steer * math.rad(lock)
-	if drift and speed > 4 then
-		-- mid-drift, steering trims the angle (less lock) around the counter-steer
-		local most = math.rad(drift.MaxAssist)
-		local sliding = math.min(math.abs(slideAngle) / most, 1)
-		target = target * (1 - 0.55 * sliding) + math.clamp(slideAngle, -most, most) * drift.CounterSteer
+	local rate = input.Steer ~= 0 and st.Speed / (1 + self.Kmh / 120) or st.Return
+	if self.Drifting then
+		target = slideAngle * 0.85 + input.Steer * math.rad(10)
+		rate = 10
 	end
 	target = math.clamp(target, -math.rad(st.MaxAngle), math.rad(st.MaxAngle))
-	local rate = input.Steer ~= 0 and st.Speed / (1 + self.Kmh / 120) or st.Return
 	self.SteerAngle += (target - self.SteerAngle) * math.min(1, rate * dt)
 
 	-- gearbox and engine
@@ -364,7 +426,8 @@ function CarPhysics:Step(dt, input)
 			if math.abs(lat) > room then
 				lat = math.sign(lat) * room
 			end
-			w.Sliding = sliding
+			lat *= 1 - blend -- (mid-drift the drift block steers the car, not the tires)
+			w.Sliding = sliding or blend > 0.5
 
 			local force = up * load + fwd * long + right * lat
 			chassis:ApplyImpulseAtPosition(force * dt, hit.Position + up * tires.ForceHeight)
@@ -375,23 +438,51 @@ function CarPhysics:Step(dt, input)
 	-- Stability: past Stability.MaxAngle of slide, turning that makes the slide worse is
 	-- taken away, harder the further past it is, so the car can't spin out (the stock
 	-- car allows a little slide, the drift kit a lot).
+	local size = chassis.Size
+	local inertia = mass * (size.X * size.X + size.Z * size.Z) / 12 -- (turning about up)
+	local yaw = chassis.AssemblyAngularVelocity:Dot(up)
 	local stability = tune.Stability
-	if stability and grounded >= 2 and speed > 6 then
+	if stability and blend < 0.5 and grounded >= 2 and speed > 6 then
 		local over = math.abs(slideAngle) - math.rad(stability.MaxAngle)
-		local yaw = chassis.AssemblyAngularVelocity:Dot(up)
 		if over > 0 and yaw * slideAngle > 0 then -- (turning the same way the slide grows)
-			local size = chassis.Size
-			local inertia = mass * (size.X * size.X + size.Z * size.Z) / 12
 			local cut = math.min(1, stability.Strength * dt * (0.4 + over / math.rad(10)))
 			chassis:ApplyAngularImpulse(-up * yaw * inertia * cut)
 		end
 	end
 
-	-- Drift push: while sliding on the throttle with the drift kit, a push along the
-	-- way the car is going makes up for the speed the sideways tires scrub off.
-	if drift and grounded >= 3 and speed > 6 and throttle > 0.1 and math.abs(slideAngle) > math.rad(drift.PushFrom) then
-		local dir = flatVel.Magnitude > 0.1 and flatVel.Unit or look
-		chassis:ApplyImpulse(dir * (drift.Push * throttle * mass * dt))
+	-- The drift (drift kit). An arcade drift, not a tire simulation, so it flows:
+	--   * where the car is going swings toward its nose at Grip (studs/s² of sideways
+	--     push), more when you lift (OffThrottleGrip): lifting straightens you out;
+	--   * the car's turning holds its angle, a little more on the throttle (PowerAngle),
+	--     plus your steering (SteerRate rad/s: into the turn tightens, away opens it), and
+	--     never past MaxAngle; it eases toward that at YawResponse, so nothing snaps;
+	--   * speed: the slide scrubs some off (Scrub, by how sideways it is), the throttle
+	--     pushes some back (Push).
+	if self.KickPending then
+		chassis:ApplyAngularImpulse(up * self.KickPending * inertia)
+		self.KickPending = nil
+	end
+	if drift and blend > 0.001 and grounded >= 2 then
+		local spd = flatVel.Magnitude
+		if spd > 1 then
+			local slow = math.max(spd, 10)
+			local swingRate = (drift.Grip + drift.OffThrottleGrip * (1 - throttle)) / slow
+			local swing = math.sign(slideAngle) * math.min(math.abs(slideAngle), swingRate * dt)
+			local newVel = CFrame.fromAxisAngle(up, swing):VectorToWorldSpace(flatVel)
+			local sideways = math.abs(math.sin(slideAngle))
+			local dv = (-drift.Scrub * sideways * spd + drift.Push * throttle * math.min(sideways / 0.3, 1)) * dt
+			newVel += newVel.Unit * dv
+			chassis:ApplyImpulse((newVel - flatVel) * mass * blend)
+
+			local fade = math.clamp(math.abs(slideAngle) / math.rad(6), 0, 1)
+			local want = math.sign(slideAngle) * (drift.Grip / slow) * (1 + drift.PowerAngle * throttle) * fade
+			want -= input.Steer * drift.SteerRate * math.clamp(self.Kmh / 60, 0.4, 1)
+			local over = math.abs(slideAngle) - math.rad(drift.MaxAngle)
+			if over > 0 then
+				want -= math.sign(slideAngle) * over * drift.LimitGain
+			end
+			chassis:ApplyAngularImpulse(up * (want - yaw) * inertia * math.min(1, drift.YawResponse * dt) * blend)
+		end
 	end
 
 	-- air: drag always, downforce on the ground

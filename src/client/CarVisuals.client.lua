@@ -88,6 +88,31 @@ local function add(model)
 	d.EngineSound = loop(chassis, SOUNDS.Engine)
 	d.SkidSound = loop(chassis, SOUNDS.Skid)
 	retune(d)
+	-- tire smoke at the two rear tires (local to this screen)
+	d.Smoke = {}
+	local c = d.Tune.Chassis.Main.Center
+	for _, side in { -1, 1 } do
+		local at = Instance.new("Attachment")
+		at.Name = "Smoke"
+		at.Position = Vector3.new(side * d.Tune.Wheels.Track, 0.3, d.Tune.Wheels.Rear) - Vector3.new(c[1], c[2], c[3])
+		at.Parent = chassis
+		local smoke = Instance.new("ParticleEmitter")
+		smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		smoke.Color = ColorSequence.new(Color3.fromRGB(226, 226, 230))
+		smoke.LightInfluence = 1
+		smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.6), NumberSequenceKeypoint.new(1, 7) })
+		smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
+		smoke.Lifetime = NumberRange.new(1, 1.7)
+		smoke.Speed = NumberRange.new(1, 3)
+		smoke.SpreadAngle = Vector2.new(35, 35)
+		smoke.Acceleration = Vector3.new(0, 2.5, 0)
+		smoke.Drag = 1.5
+		smoke.Rotation = NumberRange.new(0, 360)
+		smoke.RotSpeed = NumberRange.new(-40, 40)
+		smoke.Rate = 0
+		smoke.Parent = at
+		table.insert(d.Smoke, smoke)
+	end
 	d.Changed = model.AttributeChanged:Connect(function(name)
 		if string.sub(name, 1, 4) == "Mod_" then
 			retune(d)
@@ -147,25 +172,31 @@ local function sounds(d, dt, mine, driven)
 		engine.Volume = d.Engine
 		engine.PlaybackSpeed = (info.IdleSpeed + (info.RedlineSpeed - info.IdleSpeed) * revs) * (0.55 + 0.45 * start)
 	end
+	-- how hard the tires are sliding: the skid's loudness and the smoke
+	local v = chassis.AssemblyLinearVelocity
+	local slide = math.abs(v:Dot(chassis.CFrame.RightVector))
+	local amount = math.clamp((slide - 5) / 16, 0, 1)
+	if mine then
+		if mine.Grounded == 0 then
+			amount = 0
+		elseif mine.Spinning then
+			amount = math.max(amount, 0.6)
+		elseif mine.Handbrake and mine.Kmh > 15 then
+			amount = math.max(amount, 0.7)
+		end
+	end
+	if not driven then
+		amount = 0
+	end
 	local skid = d.SkidSound
 	if skid then
-		local info = SOUNDS.Skid
-		local v = chassis.AssemblyLinearVelocity
-		local slide = math.abs(v:Dot(chassis.CFrame.RightVector))
-		local amount = math.clamp((slide - 5) / 16, 0, 1)
-		if mine then
-			if mine.Grounded == 0 then
-				amount = 0
-			elseif mine.Spinning then
-				amount = math.max(amount, 0.6)
-			elseif mine.Handbrake and mine.Kmh > 15 then
-				amount = math.max(amount, 0.7)
-			end
-		end
-		local want = driven and info.Volume * amount or 0
-		d.Skid += (want - d.Skid) * math.min(1, dt * 10)
+		d.Skid += (SOUNDS.Skid.Volume * amount - d.Skid) * math.min(1, dt * 10)
 		skid.Volume = d.Skid
 		skid.PlaybackSpeed = 0.92 + 0.16 * amount
+	end
+	local rate = amount > 0.25 and (amount - 0.25) / 0.75 * 45 or 0
+	for _, smoke in d.Smoke do
+		smoke.Rate = rate
 	end
 end
 
