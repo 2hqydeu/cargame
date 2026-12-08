@@ -510,9 +510,13 @@ function CarPhysics:Step(dt, input)
 
 			-- (the hold fades in over the first 15 degrees, so swinging through straight in a
 			-- transition hands over from one side to the other gently)
-			local fade = math.clamp(math.abs(slideAngle) / math.rad(15), 0, 1)
-			local want = math.sign(slideAngle) * (drift.Grip / slow) * (1 + drift.PowerAngle * throttle) * fade
-			want -= self.DriftSteer * drift.SteerRate * math.clamp(self.Kmh / 60, 0.4, 1)
+			local fade = math.clamp(math.abs(slideAngle) / math.rad(drift.HoldFade), 0, 1)
+			-- steering against the slide is a transition (or a catch): the hold lets go and
+			-- the steering gets stronger, so the car swings across freely
+			local against = math.max(0, self.DriftSteer * math.sign(slideAngle))
+			local hold = math.sign(slideAngle) * (drift.Grip / slow) * (1 + drift.PowerAngle * throttle) * fade
+			local want = hold * (1 - drift.TransitionRelease * against)
+			want -= self.DriftSteer * drift.SteerRate * (1 + (drift.TransitionBoost - 1) * against) * math.clamp(self.Kmh / 50, 0.5, 1)
 			local over = math.abs(slideAngle) - math.rad(drift.MaxAngle)
 			if over > 0 then
 				want -= math.sign(slideAngle) * over * drift.LimitGain
