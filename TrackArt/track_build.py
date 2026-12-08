@@ -17,8 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "out")
 LAYOUT = os.path.normpath(os.path.join(HERE, "..", "src", "server", "Track", "Layout.lua"))
 SCENE = "TestTrack"
-PACK_ID = None  # the uploaded TrackPack.fbx (a Model asset)
-MESH_ROTATION = (0, 0, 0)
+PACK_ID = 114848372837635  # the uploaded TrackPack.fbx (a Model asset)
+MESH_ROTATION = (0, 180, 0)  # (uploads come in turned round)
 
 ROAD_W = 34.0
 ROAD_TOP = 0.25  # the asphalt stands this far over the grass

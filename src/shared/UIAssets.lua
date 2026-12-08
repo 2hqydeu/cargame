@@ -2,5 +2,5 @@
 -- UIArt/render.sh. Anything nil falls back to a code-drawn version.
 
 return {
-	CashIcon = nil, -- UIArt/cash.html
+	CashIcon = "rbxassetid://81846925515362", -- UIArt/cash.html
 }

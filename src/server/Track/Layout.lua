@@ -1,7 +1,7 @@
 -- Written by TrackArt/track_build.py: don't edit, rebuild instead.
 return {
-	Pack = nil,
-	MeshRotation = { 0, 0, 0 },
+	Pack = 114848372837635,
+	MeshRotation = { 0, 180, 0 },
 	Colors = {
 		Grass = { 114, 180, 84 },
 		Asphalt = { 88, 90, 96 },

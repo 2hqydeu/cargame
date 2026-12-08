@@ -4,8 +4,8 @@
 -- the front right; CarBuilder copies it to all four, turned round for the left side.
 
 return {
-	MeshAssetId = nil, -- the uploaded FBX (a Model asset); without it the car is built from blocks
-	MeshRotation = { 0, 0, 0 },
+	MeshAssetId = 132611236173633, -- the uploaded FBX (a Model asset); without it the car is built from blocks
+	MeshRotation = { 0, 180, 0 }, -- (the upload comes in turned round)
 
 	Colors = {
 		Glass = { 20, 22, 30 },
