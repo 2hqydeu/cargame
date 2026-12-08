@@ -2,7 +2,8 @@
 
 A Roblox driving game in flat low-poly color (the look of NOCTURNE's guns and Oasis map). You drive; the faster you go, the more cash each second pays. The plan: a mod shop selling paint, rims, underglow, body kits, suspension (ride height, camber) and a drift kit, then more cars. Everything is built in code and synced to Studio with Rojo; meshes are made in Blender.
 
-- Owner: hqydeu, userId 1548584680. Rojo serves on port **34880** (NOCTURNE is 34872).
+- Place: "vehicle experience", placeId 106396451120192 (universe 10782262007). Owner: hqydeu, userId 1548584680. Rojo serves on port **34880** (NOCTURNE is 34872).
+- Uploaded: starter car 132611236173633, track 114848372837635 (both Models, turned 180° on upload: `MeshRotation` { 0, 180, 0 }), cash icon 81846925515362.
 - This file is the current truth. Keep it short and correct: when something here changes, update it in the same change.
 
 ## Where things are
@@ -46,7 +47,7 @@ Rojo maps `src/client` to StarterPlayerScripts, `src/server` to ServerScriptServ
 
 ## Working on it
 
-- Start the sync from this folder with `rojo serve` (in the background). The user clicks Connect in the Rojo plugin, on port 34880. If Studio's scripts don't change after an edit, the plugin has probably disconnected.
+- Start the sync from this folder with `rojo serve` (in the background). The user clicks Connect in the Rojo plugin, on port 34880 (the plugin remembers the last port typed: check Studio's log, `%LOCALAPPDATA%/Roblox/logs`, for the URL it really tried). Reopening the place disconnects it; if Studio's scripts don't change after an edit, that's why.
 - While the plugin is disconnected, `tools/studio_patch.py` patches Studio from the git diff (see its header). Python isn't on PATH: use Blender's, `"C:/Program Files/Blender Foundation/Blender 5.2/5.2/python/bin/python.exe"`.
 - **Rojo can silently miss edits.** After a sync, compare each script's size in Studio with disk.
 - The Studio assistant can't read or write `Lighting.Technology` (it's `Future`, set by the project file).
@@ -55,6 +56,6 @@ Rojo maps `src/client` to StarterPlayerScripts, `src/server` to ServerScriptServ
 
 **Assets**
 - Upload through the Studio MCP's `open_cloud_invoke` (`/assets/v1/assets`), `assetType` Image, Audio or Model, creator userId 1548584680. The file's folder must be approved in Studio's Assistant Settings → MCP Permissions. Never put an API key in this folder or print it.
-- Meshes: upload the FBX as a Model; the game loads it with `InsertService:LoadAsset`, which only works in a published place owned by the same user. Read the MeshParts' sizes after the first load to check the rotation (`MeshRotation`).
+- Meshes: upload the FBX as a Model; the game loads it with `InsertService:LoadAsset`, which only works in a published place owned by the same user. Uploads come in turned 180° about Y (`MeshRotation` { 0, 180, 0 }); check a new pack by loading it in Edit and comparing two parts' positions with the manifest. To see a car or the track without playing, build them in Edit with `execute_luau` (load the pack into a temporary `ReplicatedStorage.CarMeshes`, `require` Track and CarBuilder), take a screen capture, then delete what you made.
 - Blender: build in the user's live Blender through the MCP (`exec(open(path).read(), {"__file__": path})`, then `build()` and `export()`), each in its own scene. Headless also works: `blender -b --factory-startup --python <script>`. 1 Blender unit = 1 stud; Roblox (x, y, z) is Blender (x, z, -y). Export with `global_scale=0.01`.
 - Roblox draws only a face's front: build faces wound outward. Keep any one mesh under about 1,700 studs wide (Roblox shrinks bigger packs) and 18,000 triangles.

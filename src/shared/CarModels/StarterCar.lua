@@ -20,7 +20,7 @@ return {
 
 	Body = {
 		{ Name = "Car_Paint", Color = "Paint", Center = { 0, 2.875, -0.025 }, Size = { 7.24, 4.25, 17.05 } },
-		{ Name = "Car_Glass", Color = "Glass", Center = { 0, 3.773, 0.7 }, Size = { 6.28, 1.805, 7.4 }, Reflectance = 0.12 },
+		{ Name = "Car_Glass", Color = "Glass", Center = { 0, 3.773, 0.7 }, Size = { 6.28, 1.805, 7.4 }, Reflectance = 0.03 },
 		{ Name = "Car_Trim", Color = "Trim", Center = { 0, 1.39, -0.02 }, Size = { 7.12, 1.18, 17.4 } },
 		{ Name = "Car_Headlight", Color = "Headlight", Center = { 0, 1.93, -8.48 }, Size = { 6.04, 0.3, 0.36 }, Material = "Neon" },
 		{ Name = "Car_Taillight", Color = "Taillight", Center = { 0, 2.21, 8.46 }, Size = { 6.1, 0.38, 0.32 }, Role = "Taillight" },
