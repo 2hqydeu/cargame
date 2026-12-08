@@ -56,7 +56,8 @@ function Progress.Load(player)
 		local success, result
 		for attempt = 1, 3 do
 			success, result = pcall(store.GetAsync, store, "u" .. player.UserId)
-			if success then
+			-- (Studio without API access will never answer: don't keep the player waiting)
+			if success or string.find(tostring(result), "not allowed", 1, true) then
 				break
 			end
 			task.wait(attempt)

@@ -1,7 +1,7 @@
 -- The HUD. Always: cash (top middle) and the CARS / SETTINGS buttons (left). While you
 -- drive: the speedometer and gear (bottom right) and the keybinds (bottom left). On foot
--- by your car: a "get in" hint. The CARS menu opens by itself when you join. Scales with
--- the screen's height.
+-- by your car: a "get in" hint. Menus only open from their buttons (the user didn't want
+-- CARS opening by itself on joining). Scales with the screen's height.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -118,13 +118,6 @@ CarState.Pressed.Event:Connect(function(action, worked)
 		task.delay(0.15, function()
 			keys:SetHeld(action, false)
 		end)
-	end
-end)
-
--- the CARS menu greets you when you join without a car
-task.delay(2, function()
-	if not CarState.Car and not settingsMenu:IsOpen() then
-		spawnMenu:Open()
 	end
 end)
 

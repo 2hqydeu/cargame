@@ -150,8 +150,10 @@ CarConfig.Mods = {
 -- MinKmh (with a Kick of turn, rad/s, toward your steering), from full throttle and full
 -- lock held PowerTime seconds above PowerKmh (PowerKick), or once the car slides past
 -- EnterAngle degrees; it ends under ExitAngle. In a drift:
---   Grip / OffThrottleGrip  how fast where you're going swings toward the nose (studs/s²
---                           of sideways push): lifting straightens you out
+--   Grip / OffThrottleGrip  the tires' sideways friction (studs/s²) against the slide,
+--                           along the car's sideways axis: bends the path toward the nose
+--                           at small angles, scrubs speed at big ones; more when you lift
+--   MaxBend                 the fastest the hold turns the car with its path (rad/s)
 --   PowerAngle              how much the throttle grows the angle
 --   SteerRate               rad/s of turn from the steering (into the turn tightens)
 --   MaxAngle                past this (degrees) the throttle stops growing the angle and
@@ -161,8 +163,12 @@ CarConfig.Mods = {
 --   SteerSmooth             how quickly the drift's steering follows the keys (a flick
 --                           from one side to the other swings across, not jerks)
 --   YawResponse             how quickly the turning follows (higher is twitchier)
---   Scrub, Push             speed lost to the slide (per second, fully sideways) and the
---                           throttle's push back (studs/s²)
+--   Push                    the throttle's extra push along the nose (studs/s²): power
+--                           pulls the car the way it points
+-- Round six (2026-12-08: "you have to be at pretty high speeds to begin drifting", and
+-- the momentum didn't shift the right way next to CarX): drifts start from 10 km/h, and
+-- momentum is real sliding friction plus a push along the nose, instead of the path
+-- swinging toward the nose at a set rate and a push along the path.
 -- History: a slippery rear ("dog shit"), then counter-steer helpers on the tire model
 -- ("too stiff at times, then way too sharp, not flowy"); the third, this arcade drift,
 -- the user loved ("way better now wow"), then asked for smoother left-to-right
@@ -185,15 +191,16 @@ CarConfig.DriftKit = {
 	Engine = { Power = 2.2 },
 	Stability = { MaxAngle = 30, Strength = 2.5, SpinAngle = 60 },
 	Drift = {
-		MinKmh = 20,
-		PowerKmh = 25,
+		MinKmh = 10,
+		PowerKmh = 15,
 		PowerTime = 0.12,
 		EnterAngle = 9,
 		ExitAngle = 6,
 		Kick = 1.6,
 		PowerKick = 1.1,
-		Grip = 58,
-		OffThrottleGrip = 52,
+		Grip = 40,
+		OffThrottleGrip = 40,
+		MaxBend = 2.4,
 		PowerAngle = 0.35,
 		SteerRate = 2.1,
 		SteerSmooth = 9,
@@ -205,8 +212,7 @@ CarConfig.DriftKit = {
 		SpinAngle = 100,
 		YawResponse = 7,
 		MaxYawAccel = 7,
-		Scrub = 0.2,
-		Push = 8,
+		Push = 14,
 	},
 }
 

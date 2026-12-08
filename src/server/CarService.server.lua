@@ -243,9 +243,9 @@ local function removeCar(player)
 end
 
 local function spawnCar(player, carId)
-	local data = Progress.Get(player)
+	local data = Progress.WaitFor(player, 10) -- (a click while the save still loads waits for it)
 	if not data then
-		return
+		return false
 	end
 	if not (CarConfig.Cars[carId] and data.Cars[carId]) then
 		carId = data.Selected
@@ -272,16 +272,24 @@ local function spawnCar(player, carId)
 	car.Parent = carsFolder
 	cars[player] = car
 	seat(player, car)
+	return true
 end
 
-local lastSpawn, lastEnter = {}, {}
+local lastSpawn, lastEnter, spawning = {}, {}, {}
 
 remotes.SpawnCar.OnServerEvent:Connect(function(player, carId)
-	if os.clock() - (lastSpawn[player] or 0) < 2 or type(carId) ~= "string" then
+	-- one spawn at a time, and at most one a second (only spawns that happened count)
+	if spawning[player] or os.clock() - (lastSpawn[player] or 0) < 1 or type(carId) ~= "string" then
 		return
 	end
-	lastSpawn[player] = os.clock()
-	spawnCar(player, carId)
+	spawning[player] = true
+	local ok, made = pcall(spawnCar, player, carId)
+	spawning[player] = nil
+	if ok and made then
+		lastSpawn[player] = os.clock()
+	elseif not ok then
+		warn("[CarService] Spawning failed for", player.Name, made)
+	end
 end)
 
 remotes.EnterExit.OnServerEvent:Connect(function(player)
@@ -373,7 +381,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	removeCar(player)
 	driving[player] = nil
-	lastSpawn[player], lastEnter[player] = nil, nil
+	lastSpawn[player], lastEnter[player], spawning[player] = nil, nil, nil
 end)
 
 -- parking: a car nobody's in is held still once it has stopped

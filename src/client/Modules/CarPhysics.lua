@@ -485,18 +485,21 @@ function CarPhysics:Step(dt, input)
 		end
 	end
 
-	-- The drift (drift kit). An arcade drift, not a tire simulation, so it flows:
-	--   * where the car is going swings toward its nose at Grip (studs/s² of sideways
-	--     push), more when you lift (OffThrottleGrip): lifting straightens you out;
-	--   * the car's turning holds its angle, a little more on the throttle (PowerAngle,
-	--     only up to MaxAngle), plus your steering (SteerRate rad/s: into the turn
-	--     tightens, away opens it). Nothing holds the angle back: past MaxAngle the
-	--     steering only bites less (PastLimitSteer), so holding into a drift keeps
-	--     rotating it until you spin out (past SpinAngle: _driftState lets go);
+	-- The drift (drift kit). Arcade turning on top of real momentum:
+	--   * momentum: the tires' sideways friction (Grip studs/s², more when you lift:
+	--     OffThrottleGrip) pushes against the car's sideways slide, along its own
+	--     sideways axis, as real sliding tires do. At a small angle that mostly bends
+	--     where the car is going toward its nose; at a big angle it mostly scrubs speed.
+	--     The throttle pushes along the nose (Push, on top of the engine), so power pulls
+	--     the car the way it points. Lifting off straightens you out;
+	--   * the car's turning holds its angle (it turns as fast as its path is bending), a
+	--     little more on the throttle (PowerAngle, only up to MaxAngle), plus your
+	--     steering (SteerRate rad/s: into the turn tightens, away opens it). Nothing
+	--     holds the angle back: past MaxAngle the steering only bites less
+	--     (PastLimitSteer), so holding into a drift keeps rotating it until you spin out
+	--     (past SpinAngle: _driftState lets go);
 	--   * the turning eases toward that (YawResponse) but can only change so fast
-	--     (MaxYawAccel, rad/s²): the car has weight, so it can't flick left-right-left;
-	--   * speed: the slide scrubs some off (Scrub, by how sideways it is), the throttle
-	--     pushes some back (Push).
+	--     (MaxYawAccel, rad/s²): the car has weight, so it can't flick left-right-left.
 	if self.KickPending then
 		chassis:ApplyAngularImpulse(up * self.KickPending * inertia)
 		self.KickPending = nil
@@ -504,24 +507,31 @@ function CarPhysics:Step(dt, input)
 	if drift and blend > 0.001 and grounded >= 2 then
 		local spd = flatVel.Magnitude
 		if spd > 1 then
-			local slow = math.max(spd, 10)
-			local swingRate = (drift.Grip + drift.OffThrottleGrip * (1 - throttle)) / slow
-			local swing = math.sign(slideAngle) * math.min(math.abs(slideAngle), swingRate * dt)
-			local newVel = CFrame.fromAxisAngle(up, swing):VectorToWorldSpace(flatVel)
-			local sideways = math.abs(math.sin(slideAngle))
-			local dv = (-drift.Scrub * sideways * spd + drift.Push * throttle * math.min(sideways / 0.3, 1)) * dt
-			newVel += newVel.Unit * dv
-			chassis:ApplyImpulse((newVel - flatVel) * mass * blend)
+			local right = cf.RightVector
+			local side = flatVel:Dot(right)
+			local stopSide = math.abs(side) / dt -- (friction never pushes past stopping the slide)
+			local function sideways(grip)
+				return right * (-math.sign(side) * math.min(grip, stopSide))
+			end
+			local push = look * (drift.Push * throttle)
+			local accel = sideways(drift.Grip + drift.OffThrottleGrip * (1 - throttle)) + push
+			chassis:ApplyImpulse(accel * mass * dt * blend)
 
-			-- (the hold fades in over the first 15 degrees, so swinging through straight in a
-			-- transition hands over from one side to the other gently)
+			-- how fast the path bends on the throttle (positive is turning left): the hold
+			-- turns the car that fast, so the angle stays put
+			local leftOfPath = up:Cross(flatVel.Unit)
+			local bend = (sideways(drift.Grip) + push):Dot(leftOfPath) / math.max(spd, 6)
+			bend = math.clamp(bend, -drift.MaxBend, drift.MaxBend)
+
+			-- (the hold fades in over the first HoldFade degrees, so swinging through
+			-- straight in a transition hands over from one side to the other gently)
 			local fade = math.clamp(math.abs(slideAngle) / math.rad(drift.HoldFade), 0, 1)
 			-- steering against the slide is a transition (or a catch): the hold lets go and
 			-- the steering gets stronger, so the car swings across freely
 			local against = math.max(0, self.DriftSteer * math.sign(slideAngle))
 			local past = math.abs(slideAngle) > math.rad(drift.MaxAngle)
 			local power = past and 0 or drift.PowerAngle * throttle
-			local hold = math.sign(slideAngle) * (drift.Grip / slow) * (1 + power) * fade
+			local hold = bend * (1 + power) * fade
 			local want = hold * (1 - drift.TransitionRelease * against)
 			local steering = self.DriftSteer * drift.SteerRate * (1 + (drift.TransitionBoost - 1) * against)
 			if past and against == 0 then
