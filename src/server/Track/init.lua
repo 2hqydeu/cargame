@@ -115,14 +115,17 @@ function Track.Build()
 		spawns = { CFrame.new(0, 2, 0) }
 	end
 
-	-- players appear here for a moment before they're put in their cars
+	-- players appear on the paddock pad (Layout.Lobby), on foot
 	local spawnPad = Instance.new("SpawnLocation")
 	spawnPad.Name = "TrackSpawn"
 	spawnPad.Anchored = true
 	spawnPad.CanCollide = false
+	spawnPad.CanQuery = false
 	spawnPad.Transparency = 1
 	spawnPad.Size = Vector3.new(6, 1, 6)
-	spawnPad.CFrame = spawns[1] * CFrame.new(0, 6, 0)
+	local lobby = Layout.Lobby
+	spawnPad.CFrame = lobby and CFrame.new(lobby[1], lobby[2] + 3, lobby[3]) * CFrame.Angles(0, math.rad(lobby[4] or 0), 0)
+		or spawns[1] * CFrame.new(-26, 6, 0)
 	spawnPad.Neutral = true
 	spawnPad.Duration = 0
 	local decal = spawnPad:FindFirstChildOfClass("Decal")

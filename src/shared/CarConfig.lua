@@ -16,18 +16,21 @@ CarConfig.Cars = {
 	Starter = {
 		Name = "Starter Sedan",
 		Model = "StarterCar", -- Shared/CarModels/StarterCar
+		Order = 1, -- (its place in the spawn menu)
+		Stats = { TopMph = 110, ZeroToSixty = 7.5 }, -- shown in the spawn menu (measured, roughly)
 		Drive = "RWD", -- RWD, FWD or AWD
-		GaugeMax = 240, -- the speedometer's top number (km/h)
+		GaugeMax = { MPH = 160, KMH = 260 }, -- the speedometer's top number in each unit
 
+		-- About 0-60 mph in 7.5 s and 110 mph flat out, like a real family sedan.
 		Engine = {
 			IdleRpm = 900,
 			Redline = 7000,
 			Limiter = 7300,
 			-- share of peak torque at each point of the rev range (rpm / redline)
 			Torque = { { 0, 0.55 }, { 0.3, 0.8 }, { 0.6, 1 }, { 0.85, 0.96 }, { 1, 0.82 }, { 1.1, 0.7 } },
-			Power = 2.4, -- studs/s² of push per unit of (gear ratio x final drive) at peak torque
-			EngineBrake = 4, -- studs/s² of slowing off the throttle, at redline
-			LaunchRpm = 2600, -- the clutch slips up to this at a standing start
+			Power = 1.5, -- studs/s² of push per unit of (gear ratio x final drive) at peak torque
+			EngineBrake = 3, -- studs/s² of slowing off the throttle, at redline
+			LaunchRpm = 2400, -- the clutch slips up to this at a standing start
 		},
 
 		Gearbox = {
@@ -47,20 +50,26 @@ CarConfig.Cars = {
 			MountY = 1.9, -- the top of each spring above the ground, car space (wheel radius + resting spring)
 		},
 
+		-- Grippy and stable: the rear holds on harder than the front, so a car pushed too
+		-- hard runs wide instead of spinning, and the throttle barely loosens the rear.
 		Tires = {
-			Grip = 78, -- most sideways push the front tires give (studs/s²)
-			RearGrip = 74,
-			PeakSlip = 9, -- degrees of slip where grip peaks
-			Slide = 0.78, -- share of grip left once a tire is sliding past its peak
+			Grip = 96, -- most sideways push the front tires give (studs/s²)
+			RearGrip = 108,
+			PeakSlip = 7, -- degrees of slip where the front's grip peaks
+			RearPeakSlip = 5, -- and the rear's (lower is a stiffer, more planted rear)
+			Slide = 0.86, -- share of grip left once a tire is sliding past its peak
+			Combined = 0.3, -- how much the throttle and brakes eat into sideways grip (1 = all of it)
 			ForceHeight = 0.9, -- tire forces act this far above the road (less body roll)
 			Rolling = 0.6, -- studs/s² of rolling resistance
 		},
 
+		-- Less lock the faster you go (a keyboard steers all or nothing): half of the
+		-- difference is gone by FalloffKmh.
 		Steering = {
 			MaxAngle = 34, -- degrees at a standstill
-			HighSpeedAngle = 9, -- degrees at FalloffKmh and up
-			FalloffKmh = 170,
-			Speed = 5, -- how fast the wheels turn in
+			MinAngle = 4, -- what's left at high speed
+			FalloffKmh = 45,
+			Speed = 5, -- how fast the wheels turn in (slower at speed)
 			Return = 8, -- and back
 		},
 
@@ -71,7 +80,7 @@ CarConfig.Cars = {
 		},
 
 		Aero = {
-			Drag = 0.00019, -- x speed² (studs/s²)
+			Drag = 0.00013, -- x speed² (studs/s²)
 			Downforce = 0.0012, -- x speed² (studs/s² pushing the car onto the road)
 		},
 
@@ -91,6 +100,14 @@ CarConfig.Cars = {
 	},
 }
 
+-- Car sounds (CarVisuals plays them on every car). The engine is one steady recording:
+-- its pitch climbs from IdleSpeed at idle to RedlineSpeed at the redline, and it's
+-- IdleVolume of Volume off the throttle. Ids nil: no sound.
+CarConfig.Sounds = {
+	Engine = { Id = nil, Volume = 0.6, IdleVolume = 0.45, IdleSpeed = 0.85, RedlineSpeed = 2.0, Range = 260 },
+	Skid = { Id = "rbxassetid://120591681453054", Volume = 0.28, Range = 200 }, -- (SoundArt/build_car_sounds.py)
+}
+
 -- What a player can change on a car (the mod shop will sell these). Defaults are what a
 -- car has before anything is bought.
 CarConfig.Mods = {
@@ -105,12 +122,13 @@ CarConfig.Mods = {
 	DriftKit = { Default = false },
 }
 
--- The drift kit: a looser rear end that lets go and stays sideways, more steering lock
--- to hold the angle, and a little more power to keep the rear wheels spinning.
+-- The drift kit: a looser rear end that lets go and stays sideways (the throttle eats
+-- all of the rear's sideways grip), more steering lock to hold the angle, and more power
+-- to keep the rear wheels spinning.
 CarConfig.DriftKit = {
-	Tires = { RearGrip = 52, PeakSlip = 12, Slide = 0.62 },
-	Steering = { MaxAngle = 52, HighSpeedAngle = 22 },
-	Engine = { Power = 2.75 },
+	Tires = { RearGrip = 66, RearPeakSlip = 10, Slide = 0.6, Combined = 1 },
+	Steering = { MaxAngle = 52, MinAngle = 16, FalloffKmh = 70 },
+	Engine = { Power = 1.95 },
 	Brakes = { Handbrake = 0.3 },
 }
 

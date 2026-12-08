@@ -4,7 +4,7 @@ A Roblox driving game in flat low-poly color (the look of NOCTURNE's guns and Oa
 
 - Place: "vehicle experience", placeId 106396451120192 (universe 10782262007). Owner: hqydeu, userId 1548584680. Rojo serves on port **34880** (NOCTURNE is 34872).
 - Repo: github.com/2hqydeu/cargame (branch main). Commit and push after each piece of work.
-- Uploaded: starter car 132611236173633, track 114848372837635 (both Models, turned 180° on upload: `MeshRotation` { 0, 180, 0 }), cash icon 81846925515362.
+- Uploaded: starter car 132611236173633, track 84095112937932 (both Models, turned 180° on upload: `MeshRotation` { 0, 180, 0 }), cash icon 81846925515362, tire skid 120591681453054.
 - This file is the current truth. Keep it short and correct: when something here changes, update it in the same change.
 
 ## Where things are
@@ -14,16 +14,19 @@ A Roblox driving game in flat low-poly color (the look of NOCTURNE's guns and Oa
 | `src/shared/CarConfig.lua` | Every car's numbers (engine, gearbox, springs, tires, steering, brakes, aero), the mods and their limits, the drift kit, and `Tuned(carId, mods)`. Start here |
 | `src/shared/CarBuilder.lua` | Builds a car model: collision chassis, seat, body meshes, four wheel hubs on Motor6Ds |
 | `src/shared/CarModels/StarterCar.lua` | The starter car's mesh manifest (from `CarArt/build_starter_car.py`) |
-| `src/shared/Controls.lua` | The keybinds (T, E, Q, Space; gamepad Y, R1, L1, A), in HUD order |
+| `src/shared/Controls.lua` | Every bindable action, its default key and label (W/S/A/D, Space, T, E, Q, F) |
 | `src/shared/Economy.lua` | Cash a second by speed |
 | `src/shared/UIAssets.lua` | Uploaded UI image ids (nil falls back to code-drawn) |
-| `src/client/CarController.client.lua` | Your car: input, `CarPhysics` each `PreSimulation`, flip and fall recovery |
+| `src/client/CarController.client.lua` | Your car: input from your keys, `CarPhysics` each `PreSimulation` (driving or parked), getting in and out, flip and fall recovery |
 | `src/client/Modules/CarPhysics.lua` | The raycast car: springs, tires, gearbox, engine |
-| `src/client/CarVisuals.client.lua` | Every car's wheels (suspension, steer, spin, camber) and brake lights |
+| `src/client/CarVisuals.client.lua` | Every car's wheels (suspension, steer, spin, camber), brake lights and sounds |
 | `src/client/Modules/ChaseCam.lua` | The chase camera |
-| `src/client/Hud.client.lua` | The HUD: `Speedometer`, `Keybinds`, `CashDisplay` in `Modules/` (helpers in `UI.lua`) |
-| `src/server/CarService.server.lua` | Spawns and seats players, network ownership, cash payouts, collision groups |
-| `src/server/Progress.lua` | The save: cash, cars, each car's mods, stats |
+| `src/client/Modules/Settings.lua` | The player's settings (units, key bindings), loaded from and saved to their save |
+| `src/client/Hud.client.lua` | The HUD: `Speedometer`, `Keybinds`, `CashDisplay`, `SideButtons`, `SpawnMenu`, `SettingsMenu` in `Modules/` (helpers in `UI.lua`) |
+| `src/server/CarService.server.lua` | Spawning, getting in and out, parking, network ownership, cash payouts, collision groups, the Studio drift switch |
+| `src/server/SettingsService.server.lua` | Stores each player's settings in their save |
+| `src/server/Progress.lua` | The save: cash, cars, each car's mods, settings, stats |
+| `SoundArt/build_car_sounds.py` | Synthesized sounds (the tire skid) |
 | `src/server/Track/` | The test track: `init.lua` loads the art and builds collision; `Layout.lua` is generated |
 | `CarArt/build_starter_car.py` | The starter car in Blender |
 | `TrackArt/track_build.py` | The track in Blender: writes `Track/Layout.lua` and `out/TrackPack.fbx` |
@@ -33,17 +36,21 @@ Rojo maps `src/client` to StarterPlayerScripts, `src/server` to ServerScriptServ
 
 ## How it works
 
-- **Driving:** the driver's screen owns the car's physics. `CarPhysics` casts four rays from the spring tops (`Suspension.MountY` in car space), pushes the one chassis part up with springs and dampers, and pushes it along and across the road from each tire. Sideways grip rises with slip angle to `PeakSlip`, then falls to `Slide` of itself; the throttle and brakes take their share of a tire's grip first and sideways gets what's left, so power swings a rear-drive car's tail. Handbrake: rear grip times `Brakes.Handbrake`, rear wheels locked. Anti-roll bars and downforce keep it planted. Pushes are accelerations times mass, so mass never matters.
-- **Units:** 1 stud = 0.28 m, so 1 stud/s = 1.008 km/h. Car space: origin on the ground midway between the axles, -Z forward, +X right.
+- **Driving:** the driver's screen owns the car's physics. `CarPhysics` casts four rays from the spring tops (`Suspension.MountY` in car space), pushes the one chassis part up with springs and dampers, and pushes it along and across the road from each tire. Sideways grip rises with slip angle to the front's `PeakSlip` or the rear's `RearPeakSlip`, then falls to `Slide` of itself. The throttle and brakes come first and eat into the sideways grip by `Combined` (0.3 on the stock car, 1 = a full friction circle with the drift kit, so power swings the tail). Handbrake: rear grip times `Brakes.Handbrake`, rear wheels locked. Anti-roll bars and downforce keep it planted. Pushes are accelerations times mass, so mass never matters.
+- **Feel** (2026-12-07, after the user's first drive: "so god awfully slippery... almost like I'm on drift mode already", and 100 km/h "in 2 seconds"): the stock car is grippy and stable. The rear grips harder than the front (108 vs 96) and is stiffer (5° peak vs 7°), so a car pushed too hard runs wide instead of spinning. Steering lock falls fast with speed (34° standing, half gone by 45 km/h, 4° flat out) because a keyboard steers all or nothing; turn-in slows with speed too. The engine is a family sedan's: about 0-60 mph in 7.5 s and 110 mph flat out (`Power` 1.5, `Drag` 0.00013). Keep it planted: the user wants drifting only from the drift kit.
+- **Units:** 1 stud = 0.28 m, so 1 stud/s = 1.008 km/h (0.626 mph). Speeds show in MPH by default; KM/H is a setting. Car space: origin on the ground midway between the axles, -Z forward, +X right.
 - **Gearbox:** 5 speeds, `Auto` by default. T switches auto/manual; E/Q shift in manual (R, N, 1-5; no reverse while rolling forward, no downshift that over-revs). In auto, S brakes, then reverses once stopped. The gear box beside the speedometer pulses red when it's time to shift up in manual.
-- **Wheels** are only drawn: each hub is a Motor6D at its spring's top, and `CarVisuals` sets its `Transform` every frame. Other players' cars cast their own rays and read the `Steer` and `Brake` attributes their drivers share (`CarState` remote, 10 a second at most).
-- **Seating:** the server builds the car anchored on a free grid slot, sits the character in `DriverSeat` (hidden, massless, collision group `Drivers`), unanchors it and gives the player network ownership. Leaving the seat re-seats you. Space is the handbrake and is sunk before Roblox's jump; jump power is 0 anyway.
+- **Wheels** are only drawn: each hub is a Motor6D at its spring's top, and `CarVisuals` sets its `Transform` every frame. Other players' cars cast their own rays and read the `Steer`, `Brake`, `Rpm` and `Throttle` attributes their drivers share (`CarState` remote, 10 a second at most). Brake lights and the engine only run while the car's `Driven` attribute is true.
+- **On foot and in cars:** players appear on foot on the paddock (a concrete pad beside the start straight, `Layout.Lobby`), and the CARS menu opens by itself. SPAWN builds the car 15 studs in front of you (or beside or behind you, on clear flat ground, else a free grid slot), or in place of the car you're driving, and seats you. The EnterExit key (F) gets you out by the driver's door (else the other door, front, back, or the roof) and back in within 16 studs. Seated, the character is hidden, massless and in collision group `Drivers` (hidden only once seated, or it would fall through the world); leaving the seat any other way re-seats you. A parked car: your screen keeps it on its springs with the brakes on until it stops, then the server anchors it until you get back in. Space is the handbrake and is sunk before Roblox's jump while driving (jumping is off in the car, on on foot).
+- **Sounds** (`CarConfig.Sounds`): the engine is one steady recording (the user's idle loop) pitched from `IdleSpeed` at idle to `RedlineSpeed` at the redline, louder with throttle; the tire skid is synthesized and follows sideways sliding, wheelspin and a locked handbrake. Keep them quiet.
+- **Settings** (SETTINGS button): speed units and every key binding, saved in `Progress` (`Settings`). A key another action had moves to the old key. Everything that shows or uses a key reads `Settings.Key(action)`.
 - **Collision groups:** `Cars` (chassis and cabin boxes), `Drivers` (collide with nothing), `WheelRay` (the suspension's rays: see only the world, not cars).
-- **Recovery:** on its side or roof and nearly still for 1.6 s, the car is set back on its wheels; 120 studs below its spawn, it goes back to the grid. No key for it: the user wants only the four keys.
+- **Recovery:** on its side or roof and nearly still for 1.6 s, the car is set back on its wheels; 120 studs below its spawn, it goes back there. No key for it.
+- **Camera:** behind the car, swinging after it a moment late and leaning toward where it's going. Right-drag looks round (drag down to look down, like Roblox's own camera: the first version was inverted and the user couldn't look down); it holds 1.4 s after you stop, then eases back (the user liked the snap-back but not instantly).
 - **Cash:** the server pays every second from the car's flat speed (`Economy.PerSecond`: nothing under 25 km/h, 10 at 100, about 30 at 180, capped at 320). `Cash` and `EarnRate` are Player attributes; the HUD counts up and shows `+$N /s` while earning.
 - **Save:** DataStore `CarGame_Progress_v1`, key `u<userId>`. A save that failed to load is never written over. Unpublished places can't save, and that's fine.
-- **Mods** (`CarConfig.Mods`, ready for a shop): Paint, RimColor, Underglow, BodyKit, Rims, RideHeight, Camber, WheelSize, DriftKit. Saved per car in `Progress`, put on the car model as `Mod_<Name>` attributes, and every screen tunes the car with `CarConfig.Tuned`. Ride height moves the spring tops, wheel size scales the wheels and their rays, camber tilts the drawn wheels. Changing a `Mod_` attribute mid-drive retunes the physics; changing the look needs a fresh car (`ResetCar` remote). To try the drift kit in Studio: in Play, run `workspace.Cars["Car_<userId>"]:SetAttribute("Mod_DriftKit", true)` on the server.
-- **HUD:** dark glass panels with a hairline white edge, Builder Sans, white text, red only for the needle, hub, rev ring past the redline and shift cue. Bottom right: the speedometer (after the user's reference: ticks every 10, numbers every 20, a red needle, KM/H) with a rev ring inside, and the gear box beside it. Bottom left: the keybinds; the shift keys dim in auto. Top right: cash with the bill-stack icon.
+- **Mods** (`CarConfig.Mods`, ready for a shop): Paint, RimColor, Underglow, BodyKit, Rims, RideHeight, Camber, WheelSize, DriftKit. Saved per car in `Progress`, put on the car model as `Mod_<Name>` attributes, and every screen tunes the car with `CarConfig.Tuned`. Ride height moves the spring tops, wheel size scales the wheels and their rays, camber tilts the drawn wheels. Changing a `Mod_` attribute mid-drive retunes the physics; changing the look needs a fresh car (spawn it again). In Studio only, a DRIFT button (left, under SETTINGS) flips the drift kit on your car (`StudioDrift` remote).
+- **HUD:** dark glass panels with a hairline white edge, Builder Sans, white text, red only for the needle, hub, rev ring past the redline and shift cue. Bottom right: the speedometer (after the user's reference: a red needle, the speed in big digits; MPH ticks every 5 and 10 with numbers every 20 to 160, KM/H every 10 and 20 to 260) with a rev ring inside, and the gear box beside it. Bottom left: small keybinds while driving; the shift rows only show in manual. Top middle: cash with the bill-stack icon (the player list covers the top right). Left middle: CARS and SETTINGS.
 - **Track:** a figure-8 about 3,100 studs round, 34 wide, with an overpass (deck 14 up, 50 span), curbs on corners tighter than 170, tire walls on the three tightest, a white fence and a lake past it. Art never collides: invisible boxes do (`Road`, `Ground`, `Wall`, `Prop`). Without the art pack the boxes are shown in plain colors. The grid is 8 slots behind the start line on the west straight.
 
 ## Working on it

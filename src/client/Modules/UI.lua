@@ -67,6 +67,76 @@ function UI.panel(props, radius)
 	return p
 end
 
+-- A button: dark key-colored fill and bold white text, lighter under the mouse. Primary
+-- buttons are white with dark text.
+function UI.button(props)
+	local primary = props.Primary
+	props.Primary = nil
+	local base = primary and UI.Colors.Text or UI.Colors.Key
+	local hover = primary and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(46, 49, 58)
+	props.AutoButtonColor = false
+	props.BackgroundColor3 = base
+	props.BackgroundTransparency = props.BackgroundTransparency or (primary and 0 or 0.05)
+	props.BorderSizePixel = 0
+	props.FontFace = props.FontFace or UI.FontHeavy
+	props.TextSize = props.TextSize or 15
+	props.TextColor3 = primary and UI.Colors.Panel or UI.Colors.Text
+	local b = UI.new("TextButton", props)
+	UI.corner(8).Parent = b
+	UI.stroke(nil, 1, primary and 1 or 0.82).Parent = b
+	b.MouseEnter:Connect(function()
+		b.BackgroundColor3 = hover
+	end)
+	b.MouseLeave:Connect(function()
+		b.BackgroundColor3 = base
+	end)
+	return b
+end
+
+-- A window in the middle of the screen: a dark panel, a title, a close X. Returns the
+-- window and its body (below the title). Hidden until shown.
+function UI.window(parent, title, size)
+	local w = UI.panel({
+		Name = title,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(size.X, size.Y),
+		BackgroundTransparency = 0.06,
+		Visible = false,
+		ZIndex = 20,
+		Parent = parent,
+	}, 14)
+	UI.label({
+		Position = UDim2.fromOffset(24, 16),
+		Size = UDim2.new(1, -80, 0, 30),
+		FontFace = UI.FontHeavy,
+		TextSize = 24,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = title,
+		ZIndex = 21,
+		Parent = w,
+	})
+	local close = UI.button({
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 14),
+		Size = UDim2.fromOffset(34, 34),
+		Text = "X",
+		TextSize = 16,
+		ZIndex = 21,
+		Parent = w,
+	})
+	local body = UI.new("Frame", {
+		Name = "Body",
+		Position = UDim2.fromOffset(24, 62),
+		Size = UDim2.new(1, -48, 1, -84),
+		BackgroundTransparency = 1,
+		ZIndex = 21,
+		Parent = w,
+	})
+	return w, body, close
+end
+
 function UI.commas(n)
 	local s = tostring(math.floor(n))
 	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()

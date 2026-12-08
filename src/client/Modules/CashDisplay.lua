@@ -1,4 +1,5 @@
--- Your cash, top right: the bill-stack icon over the edge of a dark pill, the amount
+-- Your cash, top middle (the player list covers the top right): the bill-stack icon
+-- over the left end of a dark pill, the amount
 -- counting up as it comes in, and under it what you're earning a second at your
 -- current speed. Reads the Player's Cash and EarnRate attributes (set by the server).
 
@@ -53,46 +54,49 @@ function CashDisplay.Build(parent)
 	self.Target = 0
 	self.Shown = 0
 
+	-- top middle: the player list covers the top right
 	local root = UI.new("Frame", {
 		Name = "Cash",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -28, 0, 24),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 12),
 		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromOffset(0, 56),
+		Size = UDim2.fromOffset(0, 48),
 		BackgroundTransparency = 1,
 		Parent = parent,
 	})
 	self.Root = root
+	self.Pop = UI.new("UIScale", { Parent = root })
+	-- the pill starts under the icon's middle; the amount starts past the icon
 	local pill = UI.new("Frame", {
 		Name = "Pill",
+		Position = UDim2.fromOffset(28, 0),
 		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromOffset(0, 56),
+		Size = UDim2.fromOffset(0, 48),
 		BackgroundColor3 = UI.Colors.Panel,
 		BackgroundTransparency = UI.PanelTransparency,
 		BorderSizePixel = 0,
 		Parent = root,
 	}, { UI.corner(0, 0.5), UI.stroke(nil, 1.5, 0.84) })
-	UI.new("UIPadding", { PaddingLeft = UDim.new(0, 70), PaddingRight = UDim.new(0, 22), Parent = pill })
+	UI.new("UIPadding", { PaddingLeft = UDim.new(0, 40), PaddingRight = UDim.new(0, 20), Parent = pill })
 	self.Amount = UI.label({
 		Name = "Amount",
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromScale(0, 1),
 		FontFace = UI.FontHeavy,
-		TextSize = 32,
+		TextSize = 28,
 		RichText = true,
 		Text = "",
 		Parent = pill,
 	})
-	self.Pop = UI.new("UIScale", { Parent = pill })
 
 	local icon = UI.new("Frame", {
 		Name = "Icon",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, -14, 0.5, 0),
-		Size = UDim2.fromOffset(76, 76),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(62, 62),
 		BackgroundTransparency = 1,
 		ZIndex = 3,
-		Parent = pill,
+		Parent = root,
 	})
 	if UIAssets.CashIcon then
 		UI.new("ImageLabel", {
@@ -109,11 +113,10 @@ function CashDisplay.Build(parent)
 
 	self.Rate = UI.label({
 		Name = "Rate",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -8, 1, 6),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 14, 1, 4),
 		Size = UDim2.fromOffset(160, 20),
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextSize = 17,
+		TextSize = 16,
 		TextColor3 = UI.Colors.Green,
 		TextTransparency = 1,
 		Text = "",

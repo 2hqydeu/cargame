@@ -1,11 +1,15 @@
--- Puts every player in their car: builds it on a free grid slot, sits them in it (hidden,
--- weightless, colliding with nothing), then hands its physics to their screen, which
--- drives it (CarController). Also pays cash for driving, once a second, more the faster
--- the car is going (Shared.Economy).
+-- Cars. The spawn menu builds your car (SpawnCar: in front of you, or where your old
+-- one stood if you were driving it) and puts you in it; the EnterExit key gets you out
+-- beside the driver's door and back in when you're near it. In a car you're hidden,
+-- weightless and collide with nothing, and your screen runs the car's physics
+-- (CarController). A car nobody's in is parked: your screen keeps it on its springs with
+-- the brakes on until it stops, then the server holds it still (anchored) until you get
+-- back in. Also pays cash for driving, once a second, more the faster you go.
 
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CarBuilder = require(Shared:WaitForChild("CarBuilder"))
@@ -15,6 +19,8 @@ local Progress = require(script.Parent:WaitForChild("Progress"))
 local Track = require(script.Parent:WaitForChild("Track"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local ENTER_RANGE = 16 -- studs from the car's middle to get in
 
 -- Collision groups: cars hit the world and each other; drivers (hidden inside) hit
 -- nothing; the wheels' rays only see the world.
@@ -37,140 +43,359 @@ local track = Track.Build()
 ReplicatedStorage:WaitForChild("CarMeshes", 30) -- (so the first cars get their meshes)
 
 local cars = {} -- player -> car model
+local driving = {} -- player -> true while they sit in their car
+local hiders = {} -- character -> DescendantAdded connection while hidden
 
-local function hideDriver(character)
-	local function hide(d)
-		if d:IsA("BasePart") then
-			d.Massless = true
-			d.CollisionGroup = "Drivers"
-			d.Transparency = 1
-			d.CastShadow = false
-		elseif d:IsA("Decal") then
-			d.Transparency = 1
-		end
-	end
-	for _, d in character:GetDescendants() do
-		hide(d)
-	end
-	return character.DescendantAdded:Connect(hide)
-end
+-- Hiding a driver: invisible, weightless, colliding with nothing. What each part was is
+-- kept in attributes, so getting out puts it all back.
+local KEEP = { "Transparency", "Massless", "CollisionGroup", "CastShadow" }
 
--- The spawn nearest the front of the grid with no car on it.
-local function freeSpawn()
-	for _, cf in track.Spawns do
-		local taken = false
-		for _, car in cars do
-			local chassis = car.PrimaryPart
-			if chassis and (chassis.Position - cf.Position).Magnitude < 14 then
-				taken = true
-				break
+local function hidePart(d)
+	if d:IsA("BasePart") then
+		if d:GetAttribute("Shown_Transparency") == nil then
+			for _, prop in KEEP do
+				d:SetAttribute("Shown_" .. prop, d[prop])
 			end
 		end
-		if not taken then
-			return cf
+		d.Transparency = 1
+		d.Massless = true
+		d.CollisionGroup = "Drivers"
+		d.CastShadow = false
+	elseif d:IsA("Decal") then
+		if d:GetAttribute("Shown_Transparency") == nil then
+			d:SetAttribute("Shown_Transparency", d.Transparency)
+		end
+		d.Transparency = 1
+	end
+end
+
+local function showPart(d)
+	if d:IsA("BasePart") or d:IsA("Decal") then
+		for _, prop in KEEP do
+			local v = d:GetAttribute("Shown_" .. prop)
+			if v ~= nil then
+				d[prop] = v
+				d:SetAttribute("Shown_" .. prop, nil)
+			end
+		end
+	end
+end
+
+local function setHidden(character, on)
+	if hiders[character] then
+		hiders[character]:Disconnect()
+		hiders[character] = nil
+	end
+	for _, d in character:GetDescendants() do
+		if on then
+			hidePart(d)
+		else
+			showPart(d)
+		end
+	end
+	if on then
+		hiders[character] = character.DescendantAdded:Connect(hidePart)
+	end
+end
+
+local function partsOf(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return character, humanoid, root
+end
+
+local overlapParams = OverlapParams.new()
+overlapParams.FilterType = Enum.RaycastFilterType.Exclude
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function ignoreList(extra)
+	local list = { carsFolder }
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(list, p.Character)
+		end
+	end
+	if extra then
+		table.insert(list, extra)
+	end
+	return list
+end
+
+-- Is there room for something of this size here? (The track's ground and road boxes
+-- don't count: everything stands on them.)
+local function roomAt(cf, size, extra)
+	overlapParams.FilterDescendantsInstances = { extra }
+	for _, part in workspace:GetPartBoundsInBox(cf, size, overlapParams) do
+		if part.Name ~= "Ground" and part.Name ~= "Road" and part.CanCollide then
+			return false
+		end
+	end
+	return true
+end
+
+local function groundBelow(p, extra)
+	rayParams.FilterDescendantsInstances = ignoreList(extra)
+	return workspace:Raycast(p + Vector3.new(0, 10, 0), Vector3.new(0, -60, 0), rayParams)
+end
+
+-- Where a new car goes: in front of you (or beside or behind you), on flat clear ground,
+-- facing the way you face; else a free spot on the starting grid.
+local function spawnSpot(player)
+	local character, _, root = partsOf(player)
+	if root then
+		local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+		look = look.Magnitude > 0.1 and look.Unit or Vector3.new(0, 0, -1)
+		local side = look:Cross(Vector3.yAxis)
+		for _, offset in { look * 15, side * 12, -side * 12, -look * 15 } do
+			local hit = groundBelow(root.Position + offset, character)
+			if hit and hit.Normal.Y > 0.95 then
+				local cf = CFrame.lookAt(hit.Position, hit.Position + look)
+				if roomAt(cf * CFrame.new(0, 3.4, 0), Vector3.new(8, 5, 18), character) then
+					return cf + Vector3.new(0, 0.6, 0)
+				end
+			end
+		end
+	end
+	for _, cf in track.Spawns do
+		if roomAt(cf * CFrame.new(0, 3.4, 0), Vector3.new(8, 5, 18)) then
+			return cf + Vector3.new(0, 0.6, 0)
 		end
 	end
 	return track.Spawns[1] + Vector3.new(0, 8, 0)
+end
+
+-- Where you stand after getting out: by the driver's door, else the other door, the
+-- front or the back; on the roof if all four are blocked.
+local function exitSpot(car, character)
+	local carCF = car:GetPivot()
+	for _, offset in { Vector3.new(-6, 0, 0.5), Vector3.new(6, 0, 0.5), Vector3.new(0, 0, -12), Vector3.new(0, 0, 12) } do
+		local p = carCF:PointToWorldSpace(offset)
+		local hit = groundBelow(p, character)
+		if hit then
+			local at = hit.Position + Vector3.new(0, 3, 0)
+			if roomAt(CFrame.new(at), Vector3.new(2, 4.5, 2), character) then
+				return at
+			end
+		end
+	end
+	return carCF.Position + Vector3.new(0, 8, 0)
+end
+
+local function seat(player, car)
+	local character, humanoid, root = partsOf(player)
+	local s = car:FindFirstChild("DriverSeat")
+	local chassis = car.PrimaryPart
+	if not (humanoid and root and s and chassis) or humanoid.Health <= 0 then
+		return false
+	end
+	root.CFrame = s.CFrame + Vector3.new(0, 1.5, 0)
+	for _ = 1, 20 do
+		if s.Occupant == humanoid then
+			break
+		end
+		s:Sit(humanoid)
+		task.wait(0.05)
+	end
+	if s.Occupant ~= humanoid or car.Parent == nil then
+		return false
+	end
+	-- (hidden only once seated: a hidden body collides with nothing and would fall)
+	setHidden(character, true)
+	chassis.Anchored = false
+	pcall(chassis.SetNetworkOwner, chassis, player)
+	driving[player] = true
+	car:SetAttribute("Driven", true)
+	return true
+end
+
+local function unseat(player, car)
+	driving[player] = nil
+	car:SetAttribute("Driven", false)
+	local character, humanoid, root = partsOf(player)
+	local s = car:FindFirstChild("DriverSeat")
+	local weld = s and s:FindFirstChild("SeatWeld")
+	if weld then
+		weld:Destroy()
+	end
+	if humanoid then
+		humanoid.Sit = false
+	end
+	if character and root then
+		setHidden(character, false)
+		local at = exitSpot(car, character)
+		local look = car:GetPivot().LookVector * Vector3.new(1, 0, 1)
+		root.CFrame = CFrame.lookAt(at, at + (look.Magnitude > 0.1 and look.Unit or Vector3.new(0, 0, -1)))
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
 end
 
 local function removeCar(player)
 	local car = cars[player]
 	cars[player] = nil
 	if car then
+		if driving[player] then
+			unseat(player, car)
+		end
 		car:Destroy()
 	end
 end
 
-local function spawnCar(player, character)
-	removeCar(player)
-	local humanoid = character:WaitForChild("Humanoid", 10)
-	local root = character:WaitForChild("HumanoidRootPart", 10)
-	if not (humanoid and root) or character.Parent == nil then
+local function spawnCar(player, carId)
+	local data = Progress.Get(player)
+	if not data then
 		return
 	end
-	local mods, carId = Progress.Mods(player)
+	if not (CarConfig.Cars[carId] and data.Cars[carId]) then
+		carId = data.Selected
+	end
+	data.Selected = carId
+	local old = cars[player]
+	local spot
+	if old and driving[player] then
+		-- swap in place, standing upright
+		local pivot = old:GetPivot()
+		local look = pivot.LookVector * Vector3.new(1, 0, 1)
+		look = look.Magnitude > 0.1 and look.Unit or Vector3.new(0, 0, -1)
+		spot = CFrame.lookAt(pivot.Position + Vector3.new(0, 1, 0), pivot.Position + Vector3.new(0, 1, 0) + look)
+	end
+	removeCar(player)
+	spot = spot or spawnSpot(player)
+	local mods = data.Cars[carId] and data.Cars[carId].Mods or {}
 	local car = CarBuilder.Build(carId, mods)
 	car.Name = "Car_" .. player.UserId
 	car:SetAttribute("Owner", player.UserId)
-	local spot = freeSpawn()
 	car:SetAttribute("Home", spot)
 	car:PivotTo(spot)
-	local chassis = car.PrimaryPart
-	chassis.Anchored = true
+	car.PrimaryPart.Anchored = true
 	car.Parent = carsFolder
 	cars[player] = car
-
-	local hiding = hideDriver(character)
-	car.Destroying:Connect(function()
-		hiding:Disconnect()
-	end)
-	local seat = car:WaitForChild("DriverSeat")
-	root.CFrame = seat.CFrame + Vector3.new(0, 1.5, 0)
-	for _ = 1, 30 do
-		if seat.Occupant == humanoid then
-			break
-		end
-		seat:Sit(humanoid)
-		task.wait(0.1)
-	end
-	if car.Parent == nil then
-		return
-	end
-	chassis.Anchored = false
-	pcall(chassis.SetNetworkOwner, chassis, player)
-
-	-- keep them in: if they ever leave the seat, sit them back down
-	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
-		if seat.Occupant == nil then
-			task.wait(0.3)
-			if car.Parent and humanoid.Parent and humanoid.Health > 0 and seat.Occupant == nil then
-				seat:Sit(humanoid)
-				pcall(chassis.SetNetworkOwner, chassis, player)
-			end
-		end
-	end)
+	seat(player, car)
 end
 
-Players.PlayerAdded:Connect(function(player)
+local lastSpawn, lastEnter = {}, {}
+
+remotes.SpawnCar.OnServerEvent:Connect(function(player, carId)
+	if os.clock() - (lastSpawn[player] or 0) < 2 or type(carId) ~= "string" then
+		return
+	end
+	lastSpawn[player] = os.clock()
+	spawnCar(player, carId)
+end)
+
+remotes.EnterExit.OnServerEvent:Connect(function(player)
+	if os.clock() - (lastEnter[player] or 0) < 0.4 then
+		return
+	end
+	lastEnter[player] = os.clock()
+	local car = cars[player]
+	if not car then
+		return
+	end
+	if driving[player] then
+		unseat(player, car)
+	else
+		local _, _, root = partsOf(player)
+		if root and (root.Position - car:GetPivot().Position).Magnitude <= ENTER_RANGE then
+			seat(player, car)
+		end
+	end
+end)
+
+-- Studio only: flip the drift kit on your car (the client retunes on the attribute)
+remotes.StudioDrift.OnServerEvent:Connect(function(player)
+	local car = cars[player]
+	if RunService:IsStudio() and car then
+		car:SetAttribute("Mod_DriftKit", not car:GetAttribute("Mod_DriftKit"))
+	end
+end)
+
+-- steering, brake lights, revs and throttle, shared so other screens can draw and hear them
+remotes.CarState.OnServerEvent:Connect(function(player, steer, braking, rpm, throttle)
+	local car = cars[player]
+	if not car or not driving[player] then
+		return
+	end
+	if type(steer) == "number" and steer == steer then
+		car:SetAttribute("Steer", math.clamp(steer, -1.2, 1.2))
+	end
+	car:SetAttribute("Brake", braking == true)
+	if type(rpm) == "number" and rpm == rpm then
+		car:SetAttribute("Rpm", math.clamp(rpm, 0, 12000))
+	end
+	if type(throttle) == "number" and throttle == throttle then
+		car:SetAttribute("Throttle", math.clamp(throttle, 0, 1))
+	end
+end)
+
+local function onCharacter(player, character)
+	driving[player] = nil -- (a new character is on foot; the car waits where it was)
+	local car = cars[player]
+	if car then
+		car:SetAttribute("Driven", false)
+	end
+	character.Destroying:Connect(function()
+		if hiders[character] then
+			hiders[character]:Disconnect()
+			hiders[character] = nil
+		end
+	end)
+	-- keep drivers in: if they leave the seat any other way, sit them back down
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if humanoid then
+		humanoid:GetPropertyChangedSignal("SeatPart"):Connect(function()
+			local c = cars[player]
+			if humanoid.SeatPart == nil and driving[player] and c and c.Parent then
+				task.wait(0.3)
+				local s = c:FindFirstChild("DriverSeat")
+				if driving[player] and s and s.Occupant == nil and humanoid.Health > 0 then
+					s:Sit(humanoid)
+				end
+			end
+		end)
+	end
+end
+
+local function onPlayer(player)
 	Progress.Load(player)
 	player.CharacterAdded:Connect(function(character)
-		spawnCar(player, character)
+		onCharacter(player, character)
 	end)
 	if player.Character then
-		task.spawn(spawnCar, player, player.Character)
+		task.spawn(onCharacter, player, player.Character)
 	end
-end)
-for _, player in Players:GetPlayers() do
-	task.spawn(function()
-		Progress.Load(player)
-		player.CharacterAdded:Connect(function(character)
-			spawnCar(player, character)
-		end)
-		if player.Character then
-			spawnCar(player, player.Character)
-		end
-	end)
 end
-Players.PlayerRemoving:Connect(removeCar)
-
--- steering angle and brake lights, shared so other screens can draw them
-remotes.CarState.OnServerEvent:Connect(function(player, steer, braking)
-	local car = cars[player]
-	if not car or type(steer) ~= "number" or steer ~= steer then
-		return
-	end
-	car:SetAttribute("Steer", math.clamp(steer, -1.2, 1.2))
-	car:SetAttribute("Brake", braking == true)
+Players.PlayerAdded:Connect(onPlayer)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayer, player)
+end
+Players.PlayerRemoving:Connect(function(player)
+	removeCar(player)
+	driving[player] = nil
+	lastSpawn[player], lastEnter[player] = nil, nil
 end)
 
--- a fresh car on the grid (used after mods change, and by anything stuck for good)
-local lastReset = {}
-remotes.ResetCar.OnServerEvent:Connect(function(player)
-	if os.clock() - (lastReset[player] or 0) < 3 or not player.Character then
-		return
+-- parking: a car nobody's in is held still once it has stopped
+local still = {}
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		for player, car in cars do
+			local chassis = car.PrimaryPart
+			if chassis and not driving[player] and not chassis.Anchored then
+				if chassis.AssemblyLinearVelocity.Magnitude < 0.8 and chassis.AssemblyAngularVelocity.Magnitude < 0.5 then
+					still[car] = (still[car] or 0) + 0.25
+				else
+					still[car] = 0
+				end
+				if still[car] >= 1.5 then
+					chassis.Anchored = true
+					still[car] = nil
+				end
+			end
+		end
 	end
-	lastReset[player] = os.clock()
-	spawnCar(player, player.Character)
 end)
 
 -- cash for driving
@@ -178,9 +403,10 @@ local carry = {}
 task.spawn(function()
 	while true do
 		task.wait(1)
-		for player, car in cars do
-			local chassis = car.PrimaryPart
-			if chassis and car.Parent and not chassis.Anchored then
+		for _, player in Players:GetPlayers() do
+			local car = cars[player]
+			local chassis = car and car.PrimaryPart
+			if chassis and driving[player] and not chassis.Anchored then
 				local v = chassis.AssemblyLinearVelocity
 				local kmh = Vector3.new(v.X, 0, v.Z).Magnitude * CarConfig.KmhPerStud
 				local rate = kmh <= Economy.MaxKmh * 1.25 and Economy.PerSecond(kmh) or 0
@@ -196,7 +422,7 @@ task.spawn(function()
 					data.Stats.Distance += kmh / 3.6 / 0.28 -- (studs this second)
 					data.Stats.TopKmh = math.max(data.Stats.TopKmh, math.floor(kmh))
 				end
-			else
+			elseif player:GetAttribute("EarnRate") ~= 0 then
 				player:SetAttribute("EarnRate", 0)
 			end
 		end

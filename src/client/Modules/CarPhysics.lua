@@ -191,12 +191,11 @@ function CarPhysics:Step(dt, input)
 	self.Kmh = math.abs(speed) * KMH
 	local share = mass / 4
 
-	-- steering: less lock the faster you go
+	-- steering: less lock, turned in more slowly, the faster you go
 	local st = tune.Steering
-	local fall = math.clamp(self.Kmh / st.FalloffKmh, 0, 1)
-	local lock = st.MaxAngle + (st.HighSpeedAngle - st.MaxAngle) * fall
+	local lock = st.MinAngle + (st.MaxAngle - st.MinAngle) / (1 + (self.Kmh / st.FalloffKmh) ^ 1.6)
 	local target = input.Steer * math.rad(lock)
-	local rate = input.Steer ~= 0 and st.Speed or st.Return
+	local rate = input.Steer ~= 0 and st.Speed / (1 + self.Kmh / 120) or st.Return
 	self.SteerAngle += (target - self.SteerAngle) * math.min(1, rate * dt)
 
 	-- gearbox and engine
@@ -282,7 +281,9 @@ function CarPhysics:Step(dt, input)
 	-- tires
 	local spinning = false
 	local turn = CFrame.fromAxisAngle(up, -self.SteerAngle)
-	local peak = math.rad(tires.PeakSlip)
+	local frontPeak = math.rad(tires.PeakSlip)
+	local rearPeak = math.rad(tires.RearPeakSlip or tires.PeakSlip)
+	local combined = tires.Combined or 1
 	for _, w in self.Wheels do
 		local hit = w.Hit
 		if hit then
@@ -324,11 +325,12 @@ function CarPhysics:Step(dt, input)
 
 			-- across the road: grip from slip angle, falling off past the peak
 			local slip = math.atan2(math.abs(vLat), math.max(math.abs(vLong), 4))
-			local x = slip / peak
+			local x = slip / (rear and rearPeak or frontPeak)
 			local f = x <= 1 and x or 1 - (1 - tires.Slide) * math.min((x - 1) / 1.5, 1)
 			local lat = -math.sign(vLat) * math.min(f * limit, math.abs(vLat) * share / dt)
 
-			-- one friction circle: the pedals first, sideways grip from what's left
+			-- the pedals come first, and eat into the sideways grip by Combined (all of it
+			-- at 1: one friction circle)
 			local sliding = x > 1.15
 			if math.abs(long) > limit then
 				long = math.sign(long) * limit * tires.Slide
@@ -337,7 +339,8 @@ function CarPhysics:Step(dt, input)
 					spinning = true
 				end
 			end
-			local room = math.sqrt(math.max(limit * limit - long * long, 0))
+			local used = limit > 0 and (long / limit) ^ 2 or 1
+			local room = limit * math.sqrt(math.max(1 - combined * used, 0))
 			if math.abs(lat) > room then
 				lat = math.sign(lat) * room
 			end

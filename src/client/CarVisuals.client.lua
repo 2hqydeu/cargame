@@ -1,8 +1,13 @@
--- Draws every car's wheels and brake lights on this screen. Each wheel hub sits on a
--- Motor6D at the top of its spring (CarBuilder); its Transform drops the wheel down the
--- spring, steers it, tilts it by the car's camber and spins it with the road. Your own
--- car uses CarPhysics' numbers; other cars cast their own rays and read the steering and
--- braking their drivers share (the car's Steer and Brake attributes).
+-- Draws and sounds every car on this screen. Each wheel hub sits on a Motor6D at the top
+-- of its spring (CarBuilder); its Transform drops the wheel down the spring, steers it,
+-- tilts it by the car's camber and spins it with the road. Your own car uses
+-- CarPhysics' numbers; other cars cast their own rays and read what their drivers share
+-- (the car's Steer, Brake, Rpm and Throttle attributes). Brake lights and the engine
+-- only run while someone drives the car (its Driven attribute).
+--
+-- Sounds (CarConfig.Sounds): the engine loop's pitch follows the revs and its volume the
+-- throttle; the tire skid follows how fast the car slides sideways (and wheelspin or a
+-- locked handbrake on your own car).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,6 +18,7 @@ local CarState = require(script.Parent:WaitForChild("Modules"):WaitForChild("Car
 
 local carsFolder = workspace:WaitForChild("Cars")
 local tracked = {}
+local SOUNDS = CarConfig.Sounds
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -29,6 +35,22 @@ local function retune(d)
 	end
 end
 
+local function loop(parent, info)
+	if not (info and info.Id) then
+		return nil
+	end
+	local s = Instance.new("Sound")
+	s.SoundId = info.Id
+	s.Looped = true
+	s.Volume = 0
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = 14
+	s.RollOffMaxDistance = info.Range or 250
+	s.Parent = parent
+	s:Play()
+	return s
+end
+
 local function add(model)
 	if tracked[model] or not model:IsA("Model") then
 		return
@@ -37,7 +59,7 @@ local function add(model)
 	if not chassis then
 		return
 	end
-	local d = { Model = model, Chassis = chassis, Wheels = {}, Lights = {}, Steer = 0, Braking = false }
+	local d = { Model = model, Chassis = chassis, Wheels = {}, Lights = {}, Steer = 0, Braking = false, Engine = 0, Skid = 0 }
 	for _, name in { "FL", "FR", "RL", "RR" } do
 		local hub = model:WaitForChild("Wheel" .. name, 10)
 		local motor = hub and hub:WaitForChild("Spring", 10)
@@ -59,6 +81,8 @@ local function add(model)
 			end
 		end
 	end
+	d.EngineSound = loop(chassis, SOUNDS.Engine)
+	d.SkidSound = loop(chassis, SOUNDS.Skid)
 	retune(d)
 	d.Changed = model.AttributeChanged:Connect(function(name)
 		if string.sub(name, 1, 4) == "Mod_" then
@@ -72,6 +96,11 @@ local function remove(model)
 	local d = tracked[model]
 	if d then
 		d.Changed:Disconnect()
+		for _, s in { d.EngineSound, d.SkidSound } do
+			if s then
+				s:Destroy()
+			end
+		end
 		tracked[model] = nil
 	end
 end
@@ -87,13 +116,50 @@ local function setBrakeLights(d, on)
 	end
 end
 
+local function sounds(d, dt, mine, driven)
+	local chassis = d.Chassis
+	local engine = d.EngineSound
+	if engine then
+		local info = SOUNDS.Engine
+		local en = d.Tune.Engine
+		local rpm = mine and mine.Rpm or d.Model:GetAttribute("Rpm") or en.IdleRpm
+		local throttle = mine and (mine.Throttle or 0) or d.Model:GetAttribute("Throttle") or 0
+		local revs = math.clamp((rpm - en.IdleRpm) / (en.Redline - en.IdleRpm), 0, 1.1)
+		local want = driven and info.Volume * (info.IdleVolume + (1 - info.IdleVolume) * math.max(throttle, revs * 0.5)) or 0
+		d.Engine += (want - d.Engine) * math.min(1, dt * 8)
+		engine.Volume = d.Engine
+		engine.PlaybackSpeed = info.IdleSpeed + (info.RedlineSpeed - info.IdleSpeed) * revs
+	end
+	local skid = d.SkidSound
+	if skid then
+		local info = SOUNDS.Skid
+		local v = chassis.AssemblyLinearVelocity
+		local slide = math.abs(v:Dot(chassis.CFrame.RightVector))
+		local amount = math.clamp((slide - 5) / 16, 0, 1)
+		if mine then
+			if mine.Grounded == 0 then
+				amount = 0
+			elseif mine.Spinning then
+				amount = math.max(amount, 0.6)
+			elseif mine.Handbrake and mine.Kmh > 15 then
+				amount = math.max(amount, 0.7)
+			end
+		end
+		local want = driven and info.Volume * amount or 0
+		d.Skid += (want - d.Skid) * math.min(1, dt * 10)
+		skid.Volume = d.Skid
+		skid.PlaybackSpeed = 0.92 + 0.16 * amount
+	end
+end
+
 local function update(d, dt)
 	local chassis = d.Chassis
 	if not chassis.Parent then
 		return
 	end
 	local tune = d.Tune
-	local mine = CarState.Car == d.Model and CarState.Physics
+	local mine = CarState.Car == d.Model and CarState.Physics or nil
+	local driven = (mine and CarState.Driving) or (not mine and d.Model:GetAttribute("Driven") == true)
 	local cf = chassis.CFrame
 	local up, look = cf.UpVector, cf.LookVector
 	local radius = tune.Wheels.Radius
@@ -101,17 +167,17 @@ local function update(d, dt)
 	local steer
 	if mine then
 		steer = mine.SteerAngle
-		setBrakeLights(d, mine.Braking or mine.Handbrake)
+		setBrakeLights(d, driven and (mine.Braking or mine.Handbrake))
 	else
-		local want = d.Model:GetAttribute("Steer") or 0
+		local want = driven and d.Model:GetAttribute("Steer") or 0
 		d.Steer += (want - d.Steer) * math.min(1, dt * 12)
 		steer = d.Steer
-		setBrakeLights(d, d.Model:GetAttribute("Brake") == true)
+		setBrakeLights(d, driven and d.Model:GetAttribute("Brake") == true)
 	end
 	local camber = math.rad(tune.Camber or 0)
 	for i, w in d.Wheels do
 		local len
-		if mine then
+		if mine and not chassis.Anchored then
 			len = mine.Wheels[i].SpringLen
 		else
 			rayParams.FilterDescendantsInstances = { d.Model }
@@ -127,6 +193,7 @@ local function update(d, dt)
 		local turn = w.Front and CFrame.Angles(0, -steer, 0) or CFrame.identity
 		w.Motor.Transform = CFrame.new(0, -w.Len, 0) * turn * CFrame.Angles(0, 0, -w.Side * camber) * CFrame.Angles(w.Spin, 0, 0)
 	end
+	sounds(d, dt, mine, driven)
 end
 
 carsFolder.ChildAdded:Connect(function(model)

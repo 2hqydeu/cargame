@@ -1,6 +1,9 @@
--- Drives your car: reads the pedals and keys, steps CarPhysics before each physics
--- step, and rights the car if it ends up on its roof or falls off the world. Starts
--- when you're sat in your own car (the server seats you; see CarService).
+-- Your car. Finds it (workspace.Cars, Owner = you) and runs its physics on your screen:
+-- your pedals and keys while you drive, brakes and handbrake while it's parked (until the
+-- server holds it still). The EnterExit key gets you in when you're near it and out when
+-- you're in (the server does the moving). While you drive: the chase camera, your keys
+-- bound (from Settings), Roblox's own walking controls off, and the car righted if it
+-- ends up on its roof or falls off the world.
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -15,6 +18,7 @@ local Modules = script.Parent:WaitForChild("Modules")
 local CarPhysics = require(Modules:WaitForChild("CarPhysics"))
 local CarState = require(Modules:WaitForChild("CarState"))
 local ChaseCam = require(Modules:WaitForChild("ChaseCam"))
+local Settings = require(Modules:WaitForChild("Settings"))
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -22,34 +26,33 @@ local carsFolder = workspace:WaitForChild("Cars")
 
 local FLIP_TIME = 1.6 -- seconds on its side or roof (and nearly still) before it's righted
 local SEND_EVERY = 0.1
+local ENTER_RANGE = 15 -- (the server allows 16)
+local PARKED = { Throttle = 0, Brake = 1, Steer = 0, Handbrake = true }
+local DRIVE_ACTIONS = { "Handbrake", "Transmission", "ShiftUp", "ShiftDown" }
 
-local physics, car, center
-local connections = {}
+local car, physics, center
+local driving = false
+local carConnections = {}
 local handbrake = false
 local pad = { Steer = 0, Throttle = 0, Brake = 0 }
 local flipTime, sendTimer = 0, 0
-local lastSent = { 0, false }
+local lastSent = {}
 
-local function key(...)
-	for _, k in { ... } do
-		if UserInputService:IsKeyDown(k) then
-			return true
-		end
+local function down(action)
+	local a = Controls.ByAction[action]
+	if UserInputService:IsKeyDown(Settings.Key(action)) then
+		return true
 	end
-	return false
+	return a.Alt ~= nil and UserInputService:IsKeyDown(a.Alt)
 end
 
 local function readInput()
-	local focused = UserInputService:GetFocusedTextBox() ~= nil
-	local K = Enum.KeyCode
-	local throttle = (not focused and key(K.W, K.Up)) and 1 or 0
-	local brake = (not focused and key(K.S, K.Down)) and 1 or 0
-	local steer = 0
-	if not focused then
-		steer = (key(K.D, K.Right) and 1 or 0) - (key(K.A, K.Left) and 1 or 0)
+	if UserInputService:GetFocusedTextBox() or CarState.MenuOpen then
+		return { Throttle = 0, Brake = 0, Steer = 0, Handbrake = handbrake }
 	end
-	throttle = math.max(throttle, pad.Throttle)
-	brake = math.max(brake, pad.Brake)
+	local throttle = math.max(down("Throttle") and 1 or 0, pad.Throttle)
+	local brake = math.max(down("Brake") and 1 or 0, pad.Brake)
+	local steer = (down("SteerRight") and 1 or 0) - (down("SteerLeft") and 1 or 0)
 	if steer == 0 then
 		steer = pad.Steer
 	end
@@ -78,15 +81,25 @@ local function rightCar(home)
 end
 
 local function onStep(dt)
-	if not physics then
+	if not (physics and car and car.Parent) then
 		return
 	end
 	local chassis = car.PrimaryPart
-	if not chassis or not chassis.Parent then
+	if not chassis then
 		return
 	end
-	physics:Step(dt, readInput())
+	if not chassis.Anchored then
+		physics:Step(dt, driving and readInput() or PARKED)
+	end
 
+	-- how far you are from your car (for getting in, and the hint)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	CarState.Near = not driving and root ~= nil and (root.Position - car:GetPivot().Position).Magnitude <= ENTER_RANGE
+
+	if not driving then
+		return
+	end
 	local up = chassis.CFrame.UpVector
 	if up.Y < 0.35 and chassis.AssemblyLinearVelocity.Magnitude < 12 then
 		flipTime += dt
@@ -101,20 +114,30 @@ local function onStep(dt)
 		rightCar(home)
 	end
 
-	-- other screens draw your wheels' steering and your brake lights from these
+	-- other screens draw your steering and brake lights, and hear your engine, from these
 	sendTimer += dt
 	if sendTimer >= SEND_EVERY then
 		sendTimer = 0
-		local steer = math.round(physics.SteerAngle * 100) / 100
-		local braking = physics.Braking or physics.Handbrake
-		if steer ~= lastSent[1] or braking ~= lastSent[2] then
-			lastSent = { steer, braking }
-			remotes.CarState:FireServer(steer, braking)
+		local state = {
+			math.round(physics.SteerAngle * 100) / 100,
+			physics.Braking or physics.Handbrake,
+			math.round(physics.Rpm / 50) * 50,
+			math.round((physics.Throttle or 0) * 10) / 10,
+		}
+		local changed = false
+		for i, v in state do
+			if lastSent[i] ~= v then
+				changed = true
+			end
+		end
+		if changed then
+			lastSent = state
+			remotes.CarState:FireServer(table.unpack(state))
 		end
 	end
 end
 
-local function onAction(action, state)
+local function onDriveAction(action, state)
 	if state == Enum.UserInputState.Begin then
 		CarState.Held[action] = true
 		local worked = true
@@ -137,7 +160,38 @@ local function onAction(action, state)
 	return Enum.ContextActionResult.Sink
 end
 
-local function controls()
+local function bindDriving()
+	for _, action in DRIVE_ACTIONS do
+		local a = Controls.ByAction[action]
+		ContextActionService:BindActionAtPriority(action, onDriveAction, false, Enum.ContextActionPriority.High.Value, Settings.Key(action), a.Pad)
+	end
+end
+
+local function unbindDriving()
+	for _, action in DRIVE_ACTIONS do
+		ContextActionService:UnbindAction(action)
+	end
+end
+
+-- getting in and out: bound all the time, but it only takes the key near your car
+local function onEnterExit(_, state)
+	if state ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	if driving or (car and CarState.Near) then
+		CarState.Pressed:Fire("EnterExit", true)
+		remotes.EnterExit:FireServer()
+		return Enum.ContextActionResult.Sink
+	end
+	return Enum.ContextActionResult.Pass
+end
+
+local function bindEnterExit()
+	ContextActionService:UnbindAction("EnterExit")
+	ContextActionService:BindActionAtPriority("EnterExit", onEnterExit, false, Enum.ContextActionPriority.High.Value, Settings.Key("EnterExit"), Controls.ByAction.EnterExit.Pad)
+end
+
+local function walkingControls()
 	local module = player:FindFirstChild("PlayerScripts") and player.PlayerScripts:FindFirstChild("PlayerModule")
 	if module then
 		local ok, result = pcall(function()
@@ -150,71 +204,126 @@ local function controls()
 	return nil
 end
 
+local function startDriving(humanoid)
+	if driving or not car then
+		return
+	end
+	driving = true
+	CarState.Driving = true
+	flipTime = 0
+	local ctl = walkingControls()
+	if ctl then
+		ctl:Disable()
+	end
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	bindDriving()
+	ChaseCam.Start(car, center)
+end
+
+local function stopDriving()
+	if not driving then
+		return
+	end
+	driving = false
+	CarState.Driving = false
+	handbrake = false
+	unbindDriving()
+	ChaseCam.Stop()
+	local ctl = walkingControls()
+	if ctl then
+		ctl:Enable()
+	end
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+	end
+end
+
 local function tuneFor(model)
 	return CarConfig.Tuned(model:GetAttribute("CarId"), CarConfig.ModsFromAttributes(model))
 end
 
-local function stop()
-	if not physics then
-		return
-	end
-	for _, c in connections do
+local function clearCar()
+	stopDriving()
+	for _, c in carConnections do
 		c:Disconnect()
 	end
-	table.clear(connections)
-	for _, bind in Controls do
-		ContextActionService:UnbindAction(bind.Action)
-	end
-	ChaseCam.Stop()
-	local ctl = controls()
-	if ctl then
-		ctl:Enable()
-	end
-	handbrake = false
-	physics, car = nil, nil
-	CarState.Car, CarState.Physics = nil, nil
+	table.clear(carConnections)
+	car, physics = nil, nil
+	CarState.Car, CarState.Physics, CarState.Near = nil, nil, false
 end
 
-local function start(model, humanoid)
-	stop()
+local function checkSeat()
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local seat = humanoid and humanoid.SeatPart
+	if car and seat and seat.Parent == car then
+		startDriving(humanoid)
+	else
+		stopDriving()
+	end
+end
+
+local function setCar(model)
+	if model == car then
+		return
+	end
+	clearCar()
+	model:WaitForChild("Chassis", 10)
+	if not model.Parent then
+		return
+	end
 	car = model
 	local tune = tuneFor(model)
 	local c = tune.Chassis.Main.Center
 	center = Vector3.new(c[1], c[2], c[3])
 	physics = CarPhysics.new(model, tune)
 	CarState.Car, CarState.Physics = model, physics
-	flipTime = 0
-
-	local ctl = controls()
-	if ctl then
-		ctl:Disable()
-	end
-	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
-	for _, bind in Controls do
-		ContextActionService:BindActionAtPriority(
-			bind.Action,
-			onAction,
-			false,
-			Enum.ContextActionPriority.High.Value,
-			bind.Key,
-			bind.Pad
-		)
-	end
-	ChaseCam.Start(model, center)
-
-	table.insert(connections, RunService.PreSimulation:Connect(onStep))
-	table.insert(connections, model.AttributeChanged:Connect(function(name)
+	table.insert(carConnections, model.AttributeChanged:Connect(function(name)
 		if string.sub(name, 1, 4) == "Mod_" and physics then
 			physics:SetTune(tuneFor(model))
 		end
 	end))
-	table.insert(connections, model.Destroying:Connect(stop))
-	table.insert(connections, humanoid:GetPropertyChangedSignal("SeatPart"):Connect(function()
-		if humanoid.SeatPart == nil then
-			stop()
+	table.insert(carConnections, model.Destroying:Connect(clearCar))
+	table.insert(carConnections, model.AncestryChanged:Connect(function()
+		if not model:IsDescendantOf(workspace) then
+			clearCar()
 		end
 	end))
+	checkSeat()
 end
+
+local function consider(model)
+	if model:GetAttribute("Owner") == player.UserId then
+		setCar(model)
+	end
+end
+
+carsFolder.ChildAdded:Connect(function(model)
+	task.defer(consider, model)
+end)
+for _, model in carsFolder:GetChildren() do
+	task.spawn(consider, model)
+end
+
+local function watchCharacter(character)
+	local humanoid = character:WaitForChild("Humanoid")
+	humanoid:GetPropertyChangedSignal("SeatPart"):Connect(checkSeat)
+	checkSeat()
+end
+player.CharacterAdded:Connect(watchCharacter)
+if player.Character then
+	task.spawn(watchCharacter, player.Character)
+end
+player.CharacterRemoving:Connect(stopDriving)
+
+Settings.Changed.Event:Connect(function()
+	bindEnterExit()
+	if driving then
+		unbindDriving()
+		bindDriving()
+	end
+end)
+bindEnterExit()
 
 -- gamepad: triggers and the left stick
 UserInputService.InputChanged:Connect(function(input)
@@ -228,23 +337,4 @@ UserInputService.InputChanged:Connect(function(input)
 	end
 end)
 
--- start when the server sits you in your car
-local function watchCharacter(character)
-	local humanoid = character:WaitForChild("Humanoid")
-	local function check()
-		local seat = humanoid.SeatPart
-		local model = seat and seat.Parent
-		if model and model.Parent == carsFolder and model:GetAttribute("Owner") == player.UserId then
-			if model ~= car then
-				start(model, humanoid)
-			end
-		end
-	end
-	humanoid:GetPropertyChangedSignal("SeatPart"):Connect(check)
-	check()
-end
-
-player.CharacterAdded:Connect(watchCharacter)
-if player.Character then
-	task.spawn(watchCharacter, player.Character)
-end
+RunService.PreSimulation:Connect(onStep)

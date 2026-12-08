@@ -34,6 +34,7 @@ local function defaults()
 			Starter = { Mods = {} },
 		},
 		Stats = { Distance = 0, TopKmh = 0 },
+		Settings = { Units = "MPH", Keys = {} },
 	}
 end
 
@@ -77,6 +78,15 @@ function Progress.Load(player)
 end
 
 function Progress.Get(player)
+	return profiles[player]
+end
+
+-- The player's data once it has loaded (nil if they leave or it takes too long).
+function Progress.WaitFor(player, timeout)
+	local t = 0
+	while not profiles[player] and player.Parent and t < (timeout or 15) do
+		t += task.wait(0.1)
+	end
 	return profiles[player]
 end
 

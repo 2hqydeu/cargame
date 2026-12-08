@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "out")
 LAYOUT = os.path.normpath(os.path.join(HERE, "..", "src", "server", "Track", "Layout.lua"))
 SCENE = "TestTrack"
-PACK_ID = 114848372837635  # the uploaded TrackPack.fbx (a Model asset)
+PACK_ID = 84095112937932  # the uploaded TrackPack.fbx (a Model asset)
 MESH_ROTATION = (0, 180, 0)  # (uploads come in turned round)
 
 ROAD_W = 34.0
@@ -43,6 +43,9 @@ PLAN = [
     (-450, -190, 0), (-350, -275, 0), (-260, -260, 0),
 ]
 START_NEAR = (-492, -60)  # the start line goes at the sample nearest here
+# The paddock: a concrete pad in the west loop's infield, beside the start straight,
+# where players appear on foot and spawn their cars. (center x, y, half size)
+PADDOCK = (-430, 20, 30)
 FENCE_MARGIN = 72
 LAKE = (640, 860)  # the lake's west and east edges (past the fence on the east)
 
@@ -377,6 +380,26 @@ def build_grid(track):
         track.sheet("Line").box(Vector((mark.x, mark.y, p.z + ROAD_TOP + 0.08)), flat.cross(Vector((0, 0, 1))), flat, Vector((0, 0, 1)), 4.0, 0.35, 0.08)
 
 
+def near_paddock(p, margin):
+    cx, cy, h = PADDOCK
+    return abs(p[0] - cx) < h + margin and abs(p[1] - cy) < h + margin
+
+
+def build_paddock(track):
+    """A low concrete slab with parking stripes along its west side."""
+    cx, cy, h = PADDOCK
+    top = 0.2
+    X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
+    track.sheet("Concrete").box((cx, cy, top / 2), X, Y, Z, h, h, top / 2)
+    for k in range(-2, 3):  # stripes between five bays, running east-west
+        y = cy + k * 11 + 5.5
+        if abs(y - cy) < h - 2:
+            track.sheet("Line").box((cx - h + 12, y, top + 0.06), X, Y, Z, 10, 0.3, 0.06)
+    track.collide((cx, cy, top - 1.0), (1, 0, 0), (0, 0, 1), (0, -1, 0), (2 * h, 2.0, 2 * h), "Road")
+    # players appear in the middle, facing west to the straight
+    track.lobby = (cx, cy, top, 90.0)
+
+
 def build_ground(track, bounds):
     x0, y0, x1, y1 = bounds
     g = track.sheet("Grass")
@@ -459,7 +482,7 @@ def scatter(track, bounds):
     while len(trees) < 240 and tries < 30000:
         tries += 1
         p = (rng.uniform(x0 + 12, x1 - 12), rng.uniform(y0 + 12, y1 - 12))
-        if near_road(track, p, clear) or any((Vector(p) - Vector(q)).length < 20 for q in trees):
+        if near_road(track, p, clear) or near_paddock(p, 14) or any((Vector(p) - Vector(q)).length < 20 for q in trees):
             continue
         if any((Vector(p) - q.xy).length < 18 for q in tires):
             continue
@@ -481,7 +504,7 @@ def scatter(track, bounds):
             rocks.append((cx + rng.uniform(-10, 10), cy + rng.uniform(-10, 10), rng.uniform(2.5, 6.0)))
     while len(rocks) < 90:
         p = (rng.uniform(x0 + 10, x1 - 10), rng.uniform(y0 + 10, y1 - 10))
-        if near_road(track, p, ROAD_W / 2 + CURB_W + 6) or any((Vector(p) - Vector(t)).length < 12 for t in trees):
+        if near_road(track, p, ROAD_W / 2 + CURB_W + 6) or near_paddock(p, 10) or any((Vector(p) - Vector(t)).length < 12 for t in trees):
             continue
         rocks.append((p[0], p[1], rng.uniform(1.5, 5.0)))
     for (x, y, s) in rocks:
@@ -563,6 +586,10 @@ def write_layout(track, objects):
         lines.append('\t\t{ Name = "%s", Color = "%s", Material = "%s", Center = { %.3f, %.3f, %.3f }, Size = { %.3f, %.3f, %.3f }%s },'
                      % (o.name, color, mat, *roblox(c), s.x, s.z, s.y, extra))
     lines.append("\t},")
+    lx, ly, lz, lyaw = track.lobby
+    rx, ry, rz = roblox((lx, ly, lz))
+    lines.append("\t-- where players appear on foot (the paddock): x, y, z, yaw (degrees)")
+    lines.append("\tLobby = { %.2f, %.2f, %.2f, %.1f }," % (rx, ry, rz, lyaw))
     lines.append("\t-- the grid, front first: x, y, z (the car's ground point), yaw (degrees)")
     lines.append("\tSpawns = {")
     for (x, y, z, yaw) in track.spawns:
@@ -596,6 +623,7 @@ def build():
     ys = [f[0].y for f in fr]
     fence = (min(xs) - FENCE_MARGIN, min(ys) - FENCE_MARGIN, max(xs) + FENCE_MARGIN, max(ys) + FENCE_MARGIN)
     build_grid(track)
+    build_paddock(track)
     build_ground(track, fence)
     build_fence(track, fence)
     tire_walls(track)

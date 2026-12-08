@@ -1,7 +1,9 @@
 -- The chase camera: behind and above the car, swinging round after it a moment late,
 -- leaning toward where the car is actually going (so a drift reads from outside), and
--- widening with speed. Hold the right mouse button to look round; let go and it
--- settles back. The wheel zooms.
+-- widening with speed. Hold the right mouse button to look round (drag down to look
+-- down on the car, as Roblox's own camera does); let go and it stays put for a moment,
+-- then eases back behind the car. The wheel zooms. A gamepad looks round with the
+-- right stick.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -12,7 +14,10 @@ local ChaseCam = {}
 local BIND = "CarChaseCam"
 local HEIGHT = 3.4 -- what the camera looks at, above the car's ground point
 local PITCH = math.rad(13)
+local PITCH_MIN, PITCH_MAX = -0.12, 1.2 -- what looking round adds to PITCH (radians)
 local DIST_MIN, DIST_MAX = 13, 32
+local HOLD = 1.4 -- seconds a look round holds after you stop moving it
+local SETTLE = 1.8 -- how quickly it eases back after that
 
 local camera = workspace.CurrentCamera
 local car, center
@@ -21,6 +26,8 @@ local dist = 19
 local focusY
 local fov = 70
 local looking = false
+local lastLook = 0
+local stick = Vector2.zero
 local connections = {}
 
 local rayParams = RaycastParams.new()
@@ -51,12 +58,20 @@ local function step(dt)
 	local targetYaw = math.atan2(-dir.X, -dir.Z)
 	yaw += angleTo(yaw, targetYaw) * (1 - math.exp(-dt * 5.5))
 
+	local now = os.clock()
 	if looking then
 		local delta = UserInputService:GetMouseDelta()
 		orbitYaw -= delta.X * 0.006
-		orbitPitch = math.clamp(orbitPitch - delta.Y * 0.004, -0.15, 0.9)
-	else
-		local settle = 1 - math.exp(-dt * 3)
+		orbitPitch = math.clamp(orbitPitch + delta.Y * 0.005, PITCH_MIN, PITCH_MAX)
+		lastLook = now
+	end
+	if stick.Magnitude > 0.15 then
+		orbitYaw -= stick.X * dt * 2.6
+		orbitPitch = math.clamp(orbitPitch - stick.Y * dt * 1.8, PITCH_MIN, PITCH_MAX)
+		lastLook = now
+	end
+	if not looking and now - lastLook > HOLD then
+		local settle = 1 - math.exp(-dt * SETTLE)
 		orbitYaw += angleTo(orbitYaw, 0) * settle
 		orbitPitch += (0 - orbitPitch) * settle
 	end
@@ -120,6 +135,8 @@ function ChaseCam.Start(model, centerOffset)
 	table.insert(connections, UserInputService.InputChanged:Connect(function(input, processed)
 		if input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
 			dist = math.clamp(dist - input.Position.Z * 2, DIST_MIN, DIST_MAX)
+		elseif input.KeyCode == Enum.KeyCode.Thumbstick2 then
+			stick = Vector2.new(input.Position.X, input.Position.Y)
 		end
 	end))
 end

@@ -93,7 +93,7 @@ function Speedometer.Build(parent)
 		ZIndex = 4,
 		Parent = root,
 	})
-	self.Units = UI.label({
+	self.UnitsLabel = UI.label({
 		Name = "Units",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(C, 245),
@@ -156,15 +156,28 @@ function Speedometer.Build(parent)
 	return self
 end
 
--- The dial's ticks and numbers depend on the car's top number, so they're drawn per car.
-function Speedometer:SetCar(tune)
-	self.Max = tune.GaugeMax or 240
+-- Tick spacing per unit: a short tick every Minor, a long one every Major, a number
+-- every Label.
+local STEPS = {
+	MPH = { Minor = 5, Major = 10, Label = 20 },
+	KMH = { Minor = 10, Major = 20, Label = 20 },
+}
+
+-- The dial's ticks and numbers depend on the car's top number and the player's units,
+-- so they're drawn again when either changes.
+function Speedometer:SetCar(tune, units)
+	units = units == "KMH" and "KMH" or "MPH"
+	self.Units = units
+	local gauge = tune.GaugeMax
+	self.Max = type(gauge) == "table" and gauge[units] or (units == "MPH" and 160 or 260)
 	self.RingMax = math.ceil((tune.Engine.Limiter + 400) / 1000) * 1000
 	self.Redline = tune.Engine.Redline
+	self.UnitsLabel.Text = units == "MPH" and "MPH" or "KM/H"
 	self.Dial:ClearAllChildren()
-	for v = 0, self.Max, 10 do
+	local steps = STEPS[units]
+	for v = 0, self.Max, steps.Minor do
 		local deg = START + SWEEP * v / self.Max
-		local major = v % 20 == 0
+		local major = v % steps.Major == 0
 		local len = major and 16 or 8
 		local x, y = polar(TICK_OUTER - len / 2, deg)
 		UI.new("Frame", {
@@ -177,7 +190,7 @@ function Speedometer:SetCar(tune)
 			BackgroundTransparency = major and 0 or 0.25,
 			Parent = self.Dial,
 		})
-		if major and v > 0 and v < self.Max then
+		if v % steps.Label == 0 and v > 0 and v < self.Max then
 			local nx, ny = polar(NUMBER_R, deg)
 			UI.label({
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -202,10 +215,10 @@ function Speedometer:SetVisible(on)
 end
 
 function Speedometer:Update(physics, dt)
-	local kmh = physics.Kmh
-	self.Shown += (kmh - self.Shown) * math.min(1, dt * 14)
+	local speed = self.Units == "MPH" and physics.Kmh * 0.621371 or physics.Kmh
+	self.Shown += (speed - self.Shown) * math.min(1, dt * 14)
 	self.Needle.Rotation = START + SWEEP * math.clamp(self.Shown / self.Max, 0, 1.03)
-	self.Speed.Text = tostring(math.floor(kmh + 0.5))
+	self.Speed.Text = tostring(math.floor(speed + 0.5))
 
 	local lit = math.floor(math.clamp(physics.Rpm / self.RingMax, 0, 1) * RING_BARS + 0.5)
 	if lit ~= self.Lit then

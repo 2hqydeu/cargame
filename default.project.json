@@ -12,7 +12,19 @@
         "CarState": {
           "$className": "UnreliableRemoteEvent"
         },
-        "ResetCar": {
+        "SpawnCar": {
+          "$className": "RemoteEvent"
+        },
+        "EnterExit": {
+          "$className": "RemoteEvent"
+        },
+        "GetSettings": {
+          "$className": "RemoteFunction"
+        },
+        "SaveSettings": {
+          "$className": "RemoteEvent"
+        },
+        "StudioDrift": {
           "$className": "RemoteEvent"
         }
       }
@@ -25,7 +37,7 @@
         "NameDisplayDistance": 0,
         "HealthDisplayDistance": 0,
         "EnableMouseLockOption": false,
-        "CharacterJumpPower": 0,
+        "CharacterJumpPower": 50,
         "CharacterUseJumpPower": true
       },
       "StarterPlayerScripts": {
