@@ -42,8 +42,15 @@ CarConfig.Cars = {
 			Reverse = 3.3,
 			FinalDrive = 3.5,
 			ShiftTime = 0.22, -- seconds with no drive while a gear goes in
-			UpRpm = 6500, -- the automatic shifts up here (full throttle)
-			DownRpm = 2900, -- and down here
+			-- the automatic (CarPhysics:_autoBox): it shifts up past UpRpm on full throttle
+			-- (CoastUpRpm off it, never while braking), and down to the lowest gear that keeps
+			-- the revs under KickdownRpm on full throttle, CoastDownRpm off it, or
+			-- BrakeDownRpm while braking (high, so it's in a low gear for the corner exit)
+			UpRpm = 6500,
+			CoastUpRpm = 5200,
+			KickdownRpm = 5800,
+			CoastDownRpm = 2400,
+			BrakeDownRpm = 5000,
 		},
 
 		Suspension = {

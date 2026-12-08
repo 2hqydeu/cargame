@@ -170,13 +170,37 @@ function CarPhysics:_autoBox(input)
 	if self.Gear == -1 then
 		throttle, brake = input.Brake, input.Throttle
 	end
+	-- Choosing the gear. Upshift only once the revs pass UpCeiling (higher the more
+	-- throttle; never while braking); downshift straight to the lowest gear whose revs stay
+	-- under DownCeiling (high while braking, so you come out of a corner in a low gear
+	-- ready to pull; high on full throttle, a kickdown). The two ceilings never cross, so
+	-- it can't hunt between gears. (The first box upshifted the moment you braked, since
+	-- off the throttle anything over 3,800 rpm counted as time to shift up, and then came
+	-- down one slow gear at a time: the user found it "stays in 3rd... if I'm lucky
+	-- it'll go down to 2nd".)
 	if self.Gear >= 1 and self.ShiftTimer <= 0 then
-		local rpm = self:RoadRpm(self.Gear)
-		local upAt = 3800 + (gb.UpRpm - 3800) * throttle
-		if self.Gear < #gb.Ratios and rpm > upAt then
+		local braking = brake > 0.05
+		local upCeiling = gb.CoastUpRpm + (gb.UpRpm - gb.CoastUpRpm) * throttle
+		local downCeiling
+		if braking then
+			downCeiling = gb.BrakeDownRpm
+		else
+			downCeiling = gb.CoastDownRpm + (gb.KickdownRpm - gb.CoastDownRpm) * throttle
+		end
+		if not braking and self.Gear < #gb.Ratios and self:RoadRpm(self.Gear) > upCeiling then
 			self:Shift(self.Gear + 1)
-		elseif self.Gear > 1 and rpm < gb.DownRpm and self:RoadRpm(self.Gear - 1) < gb.UpRpm - 500 then
-			self:Shift(self.Gear - 1)
+		elseif self.Gear > 1 then
+			local best = self.Gear
+			for gear = self.Gear - 1, 1, -1 do
+				if self:RoadRpm(gear) <= downCeiling then
+					best = gear
+				else
+					break
+				end
+			end
+			if best < self.Gear then
+				self:Shift(best)
+			end
 		end
 	end
 	return throttle, brake
