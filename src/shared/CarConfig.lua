@@ -154,9 +154,10 @@ CarConfig.Mods = {
 --                           of sideways push): lifting straightens you out
 --   PowerAngle              how much the throttle grows the angle
 --   SteerRate               rad/s of turn from the steering (into the turn tightens)
---   MaxAngle, LimitGain     where the angle starts being held back (degrees), and how
---                           firmly: it's soft, so steering hard into it still grows it
+--   MaxAngle                past this (degrees) the throttle stops growing the angle and
+--                           the steering bites less (PastLimitSteer); nothing stops it
 --   SpinAngle               past this the drift lets go and you spin out
+--   MaxYawAccel             how fast the car's turning can change (rad/s²): its weight
 --   SteerSmooth             how quickly the drift's steering follows the keys (a flick
 --                           from one side to the other swings across, not jerks)
 --   YawResponse             how quickly the turning follows (higher is twitchier)
@@ -171,31 +172,39 @@ CarConfig.Mods = {
 -- so a drift starts easily, harder kicks, a snappier turn (YawResponse, SteerRate,
 -- SteerSmooth), a shorter hold fade, and in a transition (steering against the slide)
 -- the hold lets go (TransitionRelease) and the steering gets stronger (TransitionBoost).
+-- Round five (round four was "insanely slippery and unrealistic... I can turn left right
+-- left right like rapid fire", and holding into a drift stopped at an angle): halfway
+-- back on looseness and snap, a cap on how fast the car's turning can change
+-- (MaxYawAccel: it has weight), and no angle limit any more. Past MaxAngle the
+-- throttle stops growing the angle and the steering bites less (PastLimitSteer), but
+-- holding into a drift keeps rotating it, and past SpinAngle you spin out for real (the
+-- user wants 180s and 360s possible, just not easy).
 CarConfig.DriftKit = {
-	Tires = { RearGrip = 82, RearPeakSlip = 7, Slide = 0.78, Combined = 0.8 },
-	Steering = { MaxAngle = 45, MinAngle = 14, FalloffKmh = 80, Speed = 8 },
+	Tires = { RearGrip = 88, RearPeakSlip = 7, Slide = 0.8, Combined = 0.65 },
+	Steering = { MaxAngle = 45, MinAngle = 12, FalloffKmh = 80, Speed = 7 },
 	Engine = { Power = 2.2 },
 	Stability = { MaxAngle = 30, Strength = 2.5, SpinAngle = 60 },
 	Drift = {
 		MinKmh = 20,
 		PowerKmh = 25,
-		PowerTime = 0.1,
-		EnterAngle = 7,
+		PowerTime = 0.12,
+		EnterAngle = 9,
 		ExitAngle = 6,
-		Kick = 2.0,
-		PowerKick = 1.4,
-		Grip = 52,
-		OffThrottleGrip = 50,
+		Kick = 1.6,
+		PowerKick = 1.1,
+		Grip = 58,
+		OffThrottleGrip = 52,
 		PowerAngle = 0.35,
-		SteerRate = 2.6,
-		SteerSmooth = 14,
-		HoldFade = 8,
-		TransitionRelease = 0.7,
-		TransitionBoost = 1.5,
-		MaxAngle = 46,
-		LimitGain = 3.2,
-		SpinAngle = 80,
-		YawResponse = 10,
+		SteerRate = 2.1,
+		SteerSmooth = 9,
+		HoldFade = 9,
+		TransitionRelease = 0.5,
+		TransitionBoost = 1.3,
+		MaxAngle = 48,
+		PastLimitSteer = 0.6,
+		SpinAngle = 100,
+		YawResponse = 7,
+		MaxYawAccel = 7,
 		Scrub = 0.2,
 		Push = 8,
 	},
