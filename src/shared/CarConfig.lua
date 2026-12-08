@@ -52,15 +52,17 @@ CarConfig.Cars = {
 			MountY = 1.9, -- the top of each spring above the ground, car space (wheel radius + resting spring)
 		},
 
-		-- Grippy and stable: the rear holds on harder than the front, so a car pushed too
-		-- hard runs wide instead of spinning, and the throttle barely loosens the rear.
+		-- Grippy and stable: the rear holds on a little harder than the front, so a car
+		-- pushed too hard mostly runs wide; but a lift, a stab of the handbrake or too much
+		-- throttle in a low gear can still swing the tail (the user wants oversteer to be
+		-- possible, just not easy).
 		Tires = {
 			Grip = 96, -- most sideways push the front tires give (studs/s²)
-			RearGrip = 108,
+			RearGrip = 102,
 			PeakSlip = 7, -- degrees of slip where the front's grip peaks
-			RearPeakSlip = 5, -- and the rear's (lower is a stiffer, more planted rear)
+			RearPeakSlip = 6, -- and the rear's (lower is a stiffer, more planted rear)
 			Slide = 0.86, -- share of grip left once a tire is sliding past its peak
-			Combined = 0.3, -- how much the throttle and brakes eat into sideways grip (1 = all of it)
+			Combined = 0.4, -- how much the throttle and brakes eat into sideways grip (1 = all of it)
 			ForceHeight = 0.9, -- tire forces act this far above the road (less body roll)
 			Rolling = 0.6, -- studs/s² of rolling resistance
 		},
@@ -69,8 +71,8 @@ CarConfig.Cars = {
 		-- difference is gone by FalloffKmh.
 		Steering = {
 			MaxAngle = 34, -- degrees at a standstill
-			MinAngle = 4, -- what's left at high speed
-			FalloffKmh = 45,
+			MinAngle = 6, -- what's left at high speed
+			FalloffKmh = 55,
 			Speed = 5, -- how fast the wheels turn in (slower at speed)
 			Return = 8, -- and back
 		},
@@ -86,9 +88,14 @@ CarConfig.Cars = {
 			Downforce = 0.0012, -- x speed² (studs/s² pushing the car onto the road)
 		},
 
-		-- Past MaxAngle degrees of sideways slide, turning that would make it worse is
-		-- taken away (Strength: how hard), so the car never spins out.
-		Stability = { MaxAngle = 14, Strength = 5 },
+		-- Past MaxAngle degrees of sideways slide, turning that would make it worse is eased
+		-- off (Strength: how hard), up to SpinAngle: slide further and you spin out. (At
+		-- MaxAngle 14 with no SpinAngle the user found it wouldn't oversteer at all.)
+		Stability = { MaxAngle = 22, Strength = 3, SpinAngle = 55 },
+
+		-- The share of gravity's pull along a slope the car feels on the ground (Roblox's
+		-- gravity is ~5.6x real at this scale: a gentle incline stopped the car dead).
+		SlopeGravity = 0.25,
 
 		Wheels = {
 			Radius = 1.15,
@@ -147,17 +154,23 @@ CarConfig.Mods = {
 --                           of sideways push): lifting straightens you out
 --   PowerAngle              how much the throttle grows the angle
 --   SteerRate               rad/s of turn from the steering (into the turn tightens)
---   MaxAngle, LimitGain     the most angle (degrees), and how firmly it's held there
+--   MaxAngle, LimitGain     where the angle starts being held back (degrees), and how
+--                           firmly: it's soft, so steering hard into it still grows it
+--   SpinAngle               past this the drift lets go and you spin out
+--   SteerSmooth             how quickly the drift's steering follows the keys (a flick
+--                           from one side to the other swings across, not jerks)
 --   YawResponse             how quickly the turning follows (higher is twitchier)
 --   Scrub, Push             speed lost to the slide (per second, fully sideways) and the
 --                           throttle's push back (studs/s²)
 -- History: a slippery rear ("dog shit"), then counter-steer helpers on the tire model
--- ("too stiff at times, then way too sharp, not flowy"); this one is the third.
+-- ("too stiff at times, then way too sharp, not flowy"); the third, this arcade drift,
+-- the user loved ("way better now wow"), then asked for smoother left-to-right
+-- transitions and for spin-outs to be possible. The game the user has in mind is CarX.
 CarConfig.DriftKit = {
 	Tires = { RearGrip = 94, RearPeakSlip = 7, Slide = 0.8, Combined = 0.55 },
 	Steering = { MaxAngle = 45, MinAngle = 8, FalloffKmh = 60 },
 	Engine = { Power = 2.2 },
-	Stability = { MaxAngle = 22, Strength = 4 },
+	Stability = { MaxAngle = 28, Strength = 3, SpinAngle = 60 },
 	Drift = {
 		MinKmh = 25,
 		PowerKmh = 35,
@@ -170,8 +183,10 @@ CarConfig.DriftKit = {
 		OffThrottleGrip = 55,
 		PowerAngle = 0.35,
 		SteerRate = 1.7,
-		MaxAngle = 48,
-		LimitGain = 5,
+		SteerSmooth = 5,
+		MaxAngle = 44,
+		LimitGain = 3.2,
+		SpinAngle = 78,
 		YawResponse = 4.5,
 		Scrub = 0.22,
 		Push = 8,

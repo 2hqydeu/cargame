@@ -185,17 +185,26 @@ end
 -- The drift state (drift kit). A drift starts from the handbrake at speed (with a kick
 -- of turn toward where you're steering), from full throttle and full lock held a
 -- moment (a smaller kick), or by itself once the car slides past EnterAngle. It ends
--- once the slide is under ExitAngle for a moment with the handbrake off, or when the
--- car slows right down. DriftBlend eases in fast and out slowly, so grip comes back
--- smoothly instead of snapping.
-function CarPhysics:_driftState(dt, input, slideAngle)
+-- once the slide is under ExitAngle and the car has stopped rotating, for a moment, with
+-- the handbrake off (so a left-to-right transition, which passes through straight while
+-- still swinging, stays one drift), or when the car slows right down. Rotate past
+-- SpinAngle and the drift lets go: you spin out, and no drift can start until it's over.
+-- DriftBlend eases in fast and out slowly, so grip comes back smoothly.
+function CarPhysics:_driftState(dt, input, slideAngle, yaw)
 	local d = self.Tune.Drift
 	local kmh = self.Kmh
 	local steer = input.Steer
+	local forward = self.Speed > 0
 	self.DriftTime = (self.DriftTime or 0) + dt
+	self.SpinTimer = math.max(0, (self.SpinTimer or 0) - dt)
+	-- the drift's own steering eases toward the keys, so flicking left to right swings
+	-- the car across instead of jerking it
+	self.DriftSteer = (self.DriftSteer or 0) + (steer - (self.DriftSteer or 0)) * math.min(1, d.SteerSmooth * dt)
 	if not self.Drifting then
 		local start, kick = false, 0
-		if input.Handbrake and kmh > d.MinKmh then
+		if self.SpinTimer > 0 or not forward then
+			self.PowerHold = 0
+		elseif input.Handbrake and kmh > d.MinKmh then
 			start, kick = true, d.Kick
 		elseif input.Throttle > 0.85 and math.abs(steer) > 0.85 and kmh > d.PowerKmh then
 			self.PowerHold = (self.PowerHold or 0) + dt
@@ -205,7 +214,7 @@ function CarPhysics:_driftState(dt, input, slideAngle)
 		else
 			self.PowerHold = 0
 		end
-		if kmh > d.MinKmh and math.abs(slideAngle) > math.rad(d.EnterAngle) then
+		if self.SpinTimer <= 0 and forward and kmh > d.MinKmh and math.abs(slideAngle) > math.rad(d.EnterAngle) then
 			start = true
 		end
 		if start then
@@ -213,22 +222,26 @@ function CarPhysics:_driftState(dt, input, slideAngle)
 			self.DriftTime = 0
 			self.ExitTimer = 0
 			self.PowerHold = 0
+			self.DriftSteer = steer
 			if kick > 0 and steer ~= 0 then
 				self.KickPending = -math.sign(steer) * kick
 			end
 		end
+	elseif math.abs(slideAngle) > math.rad(d.SpinAngle) then
+		self.Drifting = false -- (spun out)
+		self.SpinTimer = 1.5
 	elseif kmh < d.MinKmh * 0.5 then
 		self.Drifting = false
-	elseif self.DriftTime > 0.6 and math.abs(slideAngle) < math.rad(d.ExitAngle) and not input.Handbrake then
+	elseif self.DriftTime > 0.6 and math.abs(slideAngle) < math.rad(d.ExitAngle) and math.abs(yaw) < 0.45 and not input.Handbrake then
 		self.ExitTimer = (self.ExitTimer or 0) + dt
-		if self.ExitTimer > 0.35 then
+		if self.ExitTimer > 0.4 then
 			self.Drifting = false
 		end
 	else
 		self.ExitTimer = 0
 	end
 	local want = self.Drifting and 1 or 0
-	local rate = self.Drifting and 8 or 2.5
+	local rate = self.Drifting and 6 or 2.5
 	self.DriftBlend = (self.DriftBlend or 0) + (want - (self.DriftBlend or 0)) * math.min(1, rate * dt)
 end
 
@@ -248,16 +261,21 @@ function CarPhysics:Step(dt, input)
 	local share = mass / 4
 
 	-- how far the car slides sideways: the angle between its nose and where it's going
-	-- (positive when it's going to the right of its nose)
+	-- (positive when it's going to the right of its nose; past 90 degrees when spinning)
 	local flatVel = vel - up * vel:Dot(up)
 	local vSide = flatVel:Dot(cf.RightVector)
-	local slideAngle = speed > 3 and math.atan2(vSide, speed) or 0
+	local vAhead = flatVel:Dot(look)
+	local slideAngle = flatVel.Magnitude > 3 and math.atan2(vSide, vAhead) or 0
+	if speed < -3 then
+		slideAngle = 0 -- (reversing on purpose isn't a slide)
+	end
 	self.SlideAngle = slideAngle
+	local yaw = chassis.AssemblyAngularVelocity:Dot(up)
 
 	-- drifting (drift kit only): starts, holds and ends the drift state
 	local drift = tune.Drift
 	if drift then
-		self:_driftState(dt, input, slideAngle)
+		self:_driftState(dt, input, slideAngle, yaw)
 	else
 		self.Drifting, self.DriftBlend = false, 0
 	end
@@ -360,6 +378,22 @@ function CarPhysics:Step(dt, input)
 		l.Roll, r.Roll = roll, -roll
 	end
 
+	-- Slopes: Roblox's gravity is about 5.6 times real at this scale (1 stud = 0.28 m),
+	-- so a gentle incline stopped the car dead. On the ground, only SlopeGravity of the
+	-- pull along the slope is kept; the push into the road (and jumps) stay as they are.
+	if grounded >= 2 and tune.SlopeGravity then
+		local n = Vector3.zero
+		for _, w in self.Wheels do
+			if w.Hit then
+				n += w.Hit.Normal
+			end
+		end
+		n = n.Unit
+		local pull = Vector3.new(0, -g, 0)
+		local along = pull - n * pull:Dot(n)
+		chassis:ApplyImpulse(-along * (1 - tune.SlopeGravity) * mass * dt)
+	end
+
 	-- tires
 	local spinning = false
 	local turn = CFrame.fromAxisAngle(up, -self.SteerAngle)
@@ -440,11 +474,11 @@ function CarPhysics:Step(dt, input)
 	-- car allows a little slide, the drift kit a lot).
 	local size = chassis.Size
 	local inertia = mass * (size.X * size.X + size.Z * size.Z) / 12 -- (turning about up)
-	local yaw = chassis.AssemblyAngularVelocity:Dot(up)
 	local stability = tune.Stability
 	if stability and blend < 0.5 and grounded >= 2 and speed > 6 then
+		-- (past SpinAngle it lets go: you can spin out, it just takes some doing)
 		local over = math.abs(slideAngle) - math.rad(stability.MaxAngle)
-		if over > 0 and yaw * slideAngle > 0 then -- (turning the same way the slide grows)
+		if over > 0 and math.abs(slideAngle) < math.rad(stability.SpinAngle) and yaw * slideAngle > 0 then -- (turning the same way the slide grows)
 			local cut = math.min(1, stability.Strength * dt * (0.4 + over / math.rad(10)))
 			chassis:ApplyAngularImpulse(-up * yaw * inertia * cut)
 		end
@@ -474,14 +508,18 @@ function CarPhysics:Step(dt, input)
 			newVel += newVel.Unit * dv
 			chassis:ApplyImpulse((newVel - flatVel) * mass * blend)
 
-			local fade = math.clamp(math.abs(slideAngle) / math.rad(6), 0, 1)
+			-- (the hold fades in over the first 15 degrees, so swinging through straight in a
+			-- transition hands over from one side to the other gently)
+			local fade = math.clamp(math.abs(slideAngle) / math.rad(15), 0, 1)
 			local want = math.sign(slideAngle) * (drift.Grip / slow) * (1 + drift.PowerAngle * throttle) * fade
-			want -= input.Steer * drift.SteerRate * math.clamp(self.Kmh / 60, 0.4, 1)
+			want -= self.DriftSteer * drift.SteerRate * math.clamp(self.Kmh / 60, 0.4, 1)
 			local over = math.abs(slideAngle) - math.rad(drift.MaxAngle)
 			if over > 0 then
 				want -= math.sign(slideAngle) * over * drift.LimitGain
 			end
-			chassis:ApplyAngularImpulse(up * (want - yaw) * inertia * math.min(1, drift.YawResponse * dt) * blend)
+			if self.Drifting then -- (a drift that's ending, or spun out, no longer steers)
+				chassis:ApplyAngularImpulse(up * (want - yaw) * inertia * math.min(1, drift.YawResponse * dt) * blend)
+			end
 		end
 	end
 
