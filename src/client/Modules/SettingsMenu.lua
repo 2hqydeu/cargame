@@ -30,7 +30,7 @@ end
 function SettingsMenu.Build(parent)
 	local self = setmetatable({}, SettingsMenu)
 	self.KeyButtons = {}
-	local window, body, close = UI.window(parent, "SETTINGS", Vector2.new(480, 640))
+	local window, body, close = UI.window(parent, "SETTINGS", Vector2.new(480, 676))
 	self.Window = window
 	close.MouseButton1Click:Connect(function()
 		self:Close()

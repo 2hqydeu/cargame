@@ -22,6 +22,7 @@ local Keybinds = require(Modules:WaitForChild("Keybinds"))
 local CashDisplay = require(Modules:WaitForChild("CashDisplay"))
 local SideButtons = require(Modules:WaitForChild("SideButtons"))
 local SpawnMenu = require(Modules:WaitForChild("SpawnMenu"))
+local GarageMenu = require(Modules:WaitForChild("GarageMenu"))
 local SettingsMenu = require(Modules:WaitForChild("SettingsMenu"))
 
 local player = Players.LocalPlayer
@@ -51,24 +52,31 @@ speedo:SetVisible(false) -- (until you drive: they showed on foot at the start)
 keys:SetVisible(false)
 local cash = CashDisplay.Build(gui)
 local spawnMenu = SpawnMenu.Build(gui)
+local garageMenu = GarageMenu.Build(gui)
 local settingsMenu = SettingsMenu.Build(gui)
+local menus = { spawnMenu, garageMenu, settingsMenu }
 
--- Menus: one open at a time. On a controller, D-pad down opens CARS and D-pad up
+-- Menus: one open at a time. On a controller, D-pad down opens CARS, left GARAGE and up
 -- SETTINGS (Shared.Controls), the stick or D-pad moves between buttons (the first is
 -- picked for you), A presses and B closes.
 local function closeMenus()
-	spawnMenu:Close()
-	settingsMenu:Close()
+	for _, m in menus do
+		m:Close()
+	end
 	GuiService.SelectedObject = nil
 	ContextActionService:UnbindAction("CloseMenu")
 end
 
-local function toggle(menu, other)
+local function toggle(menu)
 	if menu:IsOpen() then
 		closeMenus()
 		return
 	end
-	other:Close()
+	for _, m in menus do
+		if m ~= menu then
+			m:Close()
+		end
+	end
 	menu:Open()
 	if Controls.UsingPad() and menu.FirstButton then
 		GuiService.SelectedObject = menu.FirstButton
@@ -81,15 +89,18 @@ local function toggle(menu, other)
 	end, false, Enum.ContextActionPriority.High.Value + 10, Enum.KeyCode.ButtonB)
 end
 local function toggleCars()
-	toggle(spawnMenu, settingsMenu)
+	toggle(spawnMenu)
+end
+local function toggleGarage()
+	toggle(garageMenu)
 end
 local function toggleSettings()
-	toggle(settingsMenu, spawnMenu)
+	toggle(settingsMenu)
 end
-local sideButtons = SideButtons.Build(gui, toggleCars, toggleSettings)
--- the menu keys: the player's own (C and P by default) and the D-pad
+local sideButtons = SideButtons.Build(gui, toggleCars, toggleGarage, toggleSettings)
+-- the menu keys: the player's own (C, G and P by default) and the D-pad
 local function bindMenus()
-	for action, fn in { CarsMenu = toggleCars, SettingsMenu = toggleSettings } do
+	for action, fn in { CarsMenu = toggleCars, GarageMenu = toggleGarage, SettingsMenu = toggleSettings } do
 		ContextActionService:UnbindAction(action)
 		ContextActionService:BindActionAtPriority(action, function(_, state)
 			if settingsMenu.Listening then
@@ -192,7 +203,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 	hint.Visible = CarState.Near == true and not CarState.Driving
-	local open = spawnMenu:IsOpen() or settingsMenu:IsOpen()
+	local open = spawnMenu:IsOpen() or garageMenu:IsOpen() or settingsMenu:IsOpen()
 	if CarState.MenuOpen and not open then -- (closed by its X or SPAWN)
 		GuiService.SelectedObject = nil
 		ContextActionService:UnbindAction("CloseMenu")

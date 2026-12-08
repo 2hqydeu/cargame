@@ -1,7 +1,7 @@
--- The buttons down the left edge: CARS (the spawn menu) and SETTINGS, each with its key
+-- The buttons down the left edge: CARS (the spawn menu), GARAGE and SETTINGS, each with its key
 -- on a small keycap (the player's own key, or the controller button while they're on a
--- controller). In Studio only, a third: DRIFT, which flips the drift kit on your car for
--- testing.
+-- controller). In Studio only, one more: DRIFT, which flips the drift kit on your car for
+-- testing (without buying it).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -47,7 +47,7 @@ local function keyedButton(parent, order, text, action)
 	return b, { Action = action, Cap = cap, Label = label }
 end
 
-function SideButtons.Build(parent, onCars, onSettings)
+function SideButtons.Build(parent, onCars, onGarage, onSettings)
 	local self = setmetatable({}, SideButtons)
 	self.Caps = {}
 	local column = UI.new("Frame", {
@@ -62,14 +62,16 @@ function SideButtons.Build(parent, onCars, onSettings)
 	UI.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = column })
 	local cars, carsCap = keyedButton(column, 1, "CARS", "CarsMenu")
 	cars.MouseButton1Click:Connect(onCars)
-	local settings, settingsCap = keyedButton(column, 2, "SETTINGS", "SettingsMenu")
+	local garage, garageCap = keyedButton(column, 2, "GARAGE", "GarageMenu")
+	garage.MouseButton1Click:Connect(onGarage)
+	local settings, settingsCap = keyedButton(column, 3, "SETTINGS", "SettingsMenu")
 	settings.MouseButton1Click:Connect(onSettings)
-	self.Caps = { carsCap, settingsCap }
+	self.Caps = { carsCap, garageCap, settingsCap }
 
 	if RunService:IsStudio() then
-		local drift = UI.button({ LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 40), TextSize = 13, Text = "DRIFT: OFF", Parent = column })
+		local drift = UI.button({ LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 40), TextSize = 13, Text = "DRIFT: OFF", Parent = column })
 		UI.label({
-			LayoutOrder = 4,
+			LayoutOrder = 5,
 			Size = UDim2.new(1, 0, 0, 14),
 			TextSize = 11,
 			TextColor3 = UI.Colors.Dim,

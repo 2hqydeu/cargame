@@ -26,6 +26,9 @@
         },
         "StudioDrift": {
           "$className": "RemoteEvent"
+        },
+        "Garage": {
+          "$className": "RemoteFunction"
         }
       }
     },

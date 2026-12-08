@@ -19,6 +19,7 @@ Controls.Actions = {
 	{ Action = "EnterExit", Label = "GET IN / OUT", Key = K.F, Pad = K.ButtonX, Hud = true },
 	-- the menus (also the buttons on the left, which show these keys)
 	{ Action = "CarsMenu", Label = "CARS MENU", Key = K.C, Pad = K.DPadDown },
+	{ Action = "GarageMenu", Label = "GARAGE MENU", Key = K.G, Pad = K.DPadLeft },
 	{ Action = "SettingsMenu", Label = "SETTINGS MENU", Key = K.P, Pad = K.DPadUp },
 }
 

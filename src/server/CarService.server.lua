@@ -17,6 +17,7 @@ local CarConfig = require(Shared:WaitForChild("CarConfig"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Track = require(script.Parent:WaitForChild("Track"))
+local Garage = require(script.Parent:WaitForChild("Garage"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -251,7 +252,10 @@ local function removeCar(player)
 	end
 end
 
-local function spawnCar(player, carId)
+-- Builds a player's car and seats them. In place of the car they're driving if they
+-- are; with `refresh` (after the garage changes it), in place of their car wherever it
+-- is, seating them only if they were driving it.
+local function spawnCar(player, carId, refresh)
 	local data = Progress.WaitFor(player, 10) -- (a click while the save still loads waits for it)
 	if not data then
 		return false
@@ -261,8 +265,12 @@ local function spawnCar(player, carId)
 	end
 	data.Selected = carId
 	local old = cars[player]
+	local wasDriving = driving[player] == true
+	if refresh and not old then
+		return false
+	end
 	local spot
-	if old and driving[player] then
+	if old and (wasDriving or refresh) then
 		-- swap in place, standing upright
 		local pivot = old:GetPivot()
 		local look = pivot.LookVector * Vector3.new(1, 0, 1)
@@ -280,7 +288,9 @@ local function spawnCar(player, carId)
 	car.PrimaryPart.Anchored = true
 	car.Parent = carsFolder
 	cars[player] = car
-	seat(player, car)
+	if not refresh or wasDriving then
+		seat(player, car)
+	end
 	return true
 end
 
@@ -319,6 +329,41 @@ remotes.EnterExit.OnServerEvent:Connect(function(player)
 		end
 	end
 end)
+
+-- The garage: "State" (what's owned and fitted) or "Fit" (buy if need be, then fit; the
+-- car is rebuilt where it stands with its new parts). Returns the new state and a message.
+local lastFit = {}
+remotes.Garage.OnServerInvoke = function(player, action, categoryId, name)
+	if action == "Fit" and type(categoryId) == "string" and type(name) == "string" then
+		if os.clock() - (lastFit[player] or 0) < 0.3 then
+			return Garage.State(player), "Slow down"
+		end
+		lastFit[player] = os.clock()
+		local ok, message = Garage.Fit(player, categoryId, name)
+		if ok and cars[player] then
+			pcall(spawnCar, player, nil, true)
+		end
+		return Garage.State(player), message
+	end
+	return Garage.State(player), nil
+end
+
+-- Studio only: cash for testing the garage (set TestGiveCash on a Player, server side)
+if RunService:IsStudio() then
+	local function watch(player)
+		player:GetAttributeChangedSignal("TestGiveCash"):Connect(function()
+			local amount = player:GetAttribute("TestGiveCash")
+			if type(amount) == "number" then
+				Progress.AddCash(player, amount)
+				player:SetAttribute("TestGiveCash", nil)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+end
 
 -- Studio only: flip the drift kit on your car (the client retunes on the attribute)
 remotes.StudioDrift.OnServerEvent:Connect(function(player)
@@ -398,7 +443,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	removeCar(player)
 	driving[player] = nil
-	lastSpawn[player], lastEnter[player], spawning[player] = nil, nil, nil
+	lastSpawn[player], lastEnter[player], spawning[player], lastFit[player] = nil, nil, nil, nil
 end)
 
 -- parking: a car nobody's in is held still once it has stopped
