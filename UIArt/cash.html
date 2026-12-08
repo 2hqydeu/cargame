@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- The cash icon: a cartoony stack of green bills with a cream band and a gold dollar
+     sign, after the user's idea. Render: ./render.sh cash.html out/cash.png 256 256 -->
+<html>
+<head>
+<style>
+  html, body { margin: 0; background: transparent; }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<svg width="256" height="256" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fe05a"/>
+      <stop offset="1" stop-color="#4fae36"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5fbf3e"/>
+      <stop offset="1" stop-color="#3a8c2a"/>
+    </linearGradient>
+    <linearGradient id="band" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbf0c8"/>
+      <stop offset="1" stop-color="#e6d39a"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd84a"/>
+      <stop offset="1" stop-color="#e59a12"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(128 132) rotate(-8) translate(-128 -132)" stroke="#1f5a1c" stroke-width="7" stroke-linejoin="round">
+    <!-- the stack's edges, bottom up -->
+    <rect x="30" y="168" width="196" height="26" rx="9" fill="url(#edge)"/>
+    <rect x="30" y="146" width="196" height="26" rx="9" fill="url(#edge)"/>
+    <rect x="30" y="124" width="196" height="26" rx="9" fill="url(#edge)"/>
+    <!-- the top bill -->
+    <rect x="30" y="62" width="196" height="70" rx="12" fill="url(#bill)"/>
+    <rect x="44" y="74" width="168" height="46" rx="8" fill="none" stroke="#3d9a2c" stroke-width="4"/>
+    <!-- the band round the stack -->
+    <rect x="104" y="56" width="48" height="144" rx="6" fill="url(#band)" stroke="#8a7440"/>
+    <!-- a gold coin of a dollar on the band -->
+    <circle cx="128" cy="97" r="27" fill="url(#gold)" stroke="#8a5a08" stroke-width="6"/>
+    <text x="128" y="110" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900"
+          font-size="38" fill="#fff6d0" stroke="#8a5a08" stroke-width="3" paint-order="stroke">$</text>
+  </g>
+  <!-- a little shine -->
+  <path d="M44 72 Q60 64 82 66" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="6" stroke-linecap="round"
+        transform="translate(128 132) rotate(-8) translate(-128 -132)"/>
+</svg>
+</body>
+</html>

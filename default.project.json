@@ -1,0 +1,49 @@
+{
+  "name": "CarGame",
+  "servePort": 34880,
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "Remotes": {
+        "$className": "Folder",
+        "CarState": {
+          "$className": "UnreliableRemoteEvent"
+        },
+        "ResetCar": {
+          "$className": "RemoteEvent"
+        }
+      }
+    },
+    "ServerScriptService": {
+      "$path": "src/server"
+    },
+    "StarterPlayer": {
+      "$properties": {
+        "NameDisplayDistance": 0,
+        "HealthDisplayDistance": 0,
+        "EnableMouseLockOption": false,
+        "CharacterJumpPower": 0,
+        "CharacterUseJumpPower": true
+      },
+      "StarterPlayerScripts": {
+        "$path": "src/client"
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Technology": { "Enum": 4 },
+        "ClockTime": 14.5,
+        "Brightness": 2.6,
+        "GlobalShadows": true,
+        "ShadowSoftness": 0.25,
+        "EnvironmentDiffuseScale": 0.6,
+        "EnvironmentSpecularScale": 0.4,
+        "Ambient": [0.42, 0.44, 0.5],
+        "OutdoorAmbient": [0.55, 0.58, 0.64]
+      }
+    }
+  }
+}

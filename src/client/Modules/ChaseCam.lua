@@ -1,0 +1,144 @@
+-- The chase camera: behind and above the car, swinging round after it a moment late,
+-- leaning toward where the car is actually going (so a drift reads from outside), and
+-- widening with speed. Hold the right mouse button to look round; let go and it
+-- settles back. The wheel zooms.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local ChaseCam = {}
+
+local BIND = "CarChaseCam"
+local HEIGHT = 3.4 -- what the camera looks at, above the car's ground point
+local PITCH = math.rad(13)
+local DIST_MIN, DIST_MAX = 13, 32
+
+local camera = workspace.CurrentCamera
+local car, center
+local yaw, orbitYaw, orbitPitch = 0, 0, 0
+local dist = 19
+local focusY
+local fov = 70
+local looking = false
+local connections = {}
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.IgnoreWater = true
+
+local function angleTo(a, b)
+	return (b - a + math.pi) % (2 * math.pi) - math.pi
+end
+
+local function step(dt)
+	local chassis = car and car.PrimaryPart
+	if not chassis or not chassis.Parent then
+		return
+	end
+	camera = workspace.CurrentCamera
+	local carCF = chassis.CFrame * CFrame.new(-center)
+	local pos = carCF.Position
+	local look = carCF.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = flat.Magnitude > 0.05 and flat.Unit or Vector3.new(0, 0, -1)
+	local vel = chassis.AssemblyLinearVelocity
+	local flatVel = Vector3.new(vel.X, 0, vel.Z)
+	local dir = flat
+	if flatVel.Magnitude > 14 and flatVel.Unit:Dot(flat) > 0 then
+		dir = (flat * 0.6 + flatVel.Unit * 0.4).Unit
+	end
+	local targetYaw = math.atan2(-dir.X, -dir.Z)
+	yaw += angleTo(yaw, targetYaw) * (1 - math.exp(-dt * 5.5))
+
+	if looking then
+		local delta = UserInputService:GetMouseDelta()
+		orbitYaw -= delta.X * 0.006
+		orbitPitch = math.clamp(orbitPitch - delta.Y * 0.004, -0.15, 0.9)
+	else
+		local settle = 1 - math.exp(-dt * 3)
+		orbitYaw += angleTo(orbitYaw, 0) * settle
+		orbitPitch += (0 - orbitPitch) * settle
+	end
+
+	focusY = focusY and focusY + (pos.Y - focusY) * (1 - math.exp(-dt * 12)) or pos.Y
+	local focus = Vector3.new(pos.X, focusY + HEIGHT, pos.Z)
+	local turn = CFrame.Angles(0, yaw + orbitYaw, 0) * CFrame.Angles(-(PITCH + orbitPitch), 0, 0)
+	local kmh = flatVel.Magnitude * 1.008
+	local d = dist + math.clamp(kmh / 200, 0, 1) * 3
+	local want = focus + turn:VectorToWorldSpace(Vector3.new(0, 0, d))
+
+	-- keep walls and the bridge out from between the camera and the car
+	local filter = { car }
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(filter, p.Character)
+		end
+	end
+	local cars = workspace:FindFirstChild("Cars")
+	if cars then
+		table.insert(filter, cars)
+	end
+	rayParams.FilterDescendantsInstances = filter
+	local hit = workspace:Raycast(focus, want - focus, rayParams)
+	if hit then
+		want = hit.Position + hit.Normal * 0.6
+	end
+
+	local ahead = focus + turn:VectorToWorldSpace(Vector3.new(0, 0, -8)) * Vector3.new(1, 0, 1) + Vector3.new(0, -0.6, 0)
+	camera.CFrame = CFrame.lookAt(want, ahead)
+	local targetFov = 70 + 14 * math.clamp((kmh - 40) / 170, 0, 1)
+	fov += (targetFov - fov) * (1 - math.exp(-dt * 3))
+	camera.FieldOfView = fov
+end
+
+function ChaseCam.Start(model, centerOffset)
+	ChaseCam.Stop()
+	car = model
+	center = centerOffset
+	camera = workspace.CurrentCamera
+	camera.CameraType = Enum.CameraType.Scriptable
+	local chassis = model.PrimaryPart
+	if chassis then
+		local look = chassis.CFrame.LookVector
+		yaw = math.atan2(-look.X, -look.Z)
+	end
+	focusY = nil
+	RunService:BindToRenderStep(BIND, Enum.RenderPriority.Camera.Value + 1, step)
+	table.insert(connections, UserInputService.InputBegan:Connect(function(input, processed)
+		if input.UserInputType == Enum.UserInputType.MouseButton2 and not processed then
+			looking = true
+			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+		end
+	end))
+	table.insert(connections, UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			looking = false
+			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		end
+	end))
+	table.insert(connections, UserInputService.InputChanged:Connect(function(input, processed)
+		if input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
+			dist = math.clamp(dist - input.Position.Z * 2, DIST_MIN, DIST_MAX)
+		end
+	end))
+end
+
+function ChaseCam.Stop()
+	if not car then
+		return
+	end
+	car = nil
+	pcall(RunService.UnbindFromRenderStep, RunService, BIND)
+	for _, c in connections do
+		c:Disconnect()
+	end
+	table.clear(connections)
+	looking = false
+	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	camera = workspace.CurrentCamera
+	camera.CameraType = Enum.CameraType.Custom
+	camera.FieldOfView = 70
+end
+
+return ChaseCam

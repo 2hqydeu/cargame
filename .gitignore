@@ -1,0 +1,26 @@
+# never commit secrets
+*.key
+.env
+rbx_key*
+
+# Roblox place files (Studio and the live place hold these)
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# build leftovers
+__pycache__/
+*.pyc
+sourcemap.json
+
+# system files
+desktop.ini
+Thumbs.db
+.DS_Store
+
+# made in Blender, uploaded to Roblox: rebuilt by the scripts
+CarArt/out/
+CarArt/*.blend*
+TrackArt/out/
+TrackArt/*.blend*
