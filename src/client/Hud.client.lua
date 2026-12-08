@@ -1,12 +1,16 @@
 -- The HUD. Always: cash (top middle) and the CARS / SETTINGS buttons (left). While you
 -- drive: the speedometer and gear (bottom right) and the keybinds (bottom left). On foot
--- by your car: a "get in" hint. Menus only open from their buttons (the user didn't want
--- CARS opening by itself on joining). Scales with the screen's height.
+-- by your car: a "get in" hint. Menus only open from their buttons or the D-pad (the user
+-- didn't want CARS opening by itself on joining). Keys show as controller buttons while
+-- you're on a controller. Scales with the screen's height.
 
+local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
 
 local Controls = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Controls"))
 local Modules = script.Parent:WaitForChild("Modules")
@@ -47,19 +51,48 @@ local cash = CashDisplay.Build(gui)
 local spawnMenu = SpawnMenu.Build(gui)
 local settingsMenu = SettingsMenu.Build(gui)
 
+-- Menus: one open at a time. On a controller, D-pad down opens CARS and D-pad up
+-- SETTINGS (Shared.Controls), the stick or D-pad moves between buttons (the first is
+-- picked for you), A presses and B closes.
+local function closeMenus()
+	spawnMenu:Close()
+	settingsMenu:Close()
+	GuiService.SelectedObject = nil
+	ContextActionService:UnbindAction("CloseMenu")
+end
+
 local function toggle(menu, other)
 	if menu:IsOpen() then
-		menu:Close()
-	else
-		other:Close()
-		menu:Open()
+		closeMenus()
+		return
 	end
+	other:Close()
+	menu:Open()
+	if Controls.UsingPad() and menu.FirstButton then
+		GuiService.SelectedObject = menu.FirstButton
+	end
+	ContextActionService:BindActionAtPriority("CloseMenu", function(_, state)
+		if state == Enum.UserInputState.Begin then
+			closeMenus()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value + 10, Enum.KeyCode.ButtonB)
 end
-SideButtons.Build(gui, function()
+local function toggleCars()
 	toggle(spawnMenu, settingsMenu)
-end, function()
+end
+local function toggleSettings()
 	toggle(settingsMenu, spawnMenu)
-end)
+end
+SideButtons.Build(gui, toggleCars, toggleSettings)
+for action, fn in { CarsMenu = toggleCars, SettingsMenu = toggleSettings } do
+	ContextActionService:BindActionAtPriority(action, function(_, state)
+		if state == Enum.UserInputState.Begin then
+			fn()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value, Controls.ByAction[action].Pad)
+end
 
 -- "get in" hint, bottom middle, when you're on foot by your car
 local hint = UI.panel({
@@ -91,11 +124,13 @@ hintKey.BackgroundTransparency = 0
 UI.corner(6).Parent = hintKey
 UI.label({ AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 28), TextSize = 15, Text = "GET IN", Parent = hint })
 local function refreshHint()
-	local name = Controls.KeyName(Settings.Key("EnterExit"))
+	local code = Controls.UsingPad() and Controls.ByAction.EnterExit.Pad or Settings.Key("EnterExit")
+	local name = Controls.KeyName(code)
 	hintKey.Text = name
 	hintKey.Size = UDim2.fromOffset(#name > 1 and math.max(28, 12 + #name * 8) or 28, 28)
 end
 refreshHint()
+UserInputService.LastInputTypeChanged:Connect(refreshHint)
 
 local driving = nil
 local function showCar(physics)
@@ -142,6 +177,11 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 	hint.Visible = CarState.Near == true and not CarState.Driving
-	CarState.MenuOpen = spawnMenu:IsOpen() or settingsMenu:IsOpen()
+	local open = spawnMenu:IsOpen() or settingsMenu:IsOpen()
+	if CarState.MenuOpen and not open then -- (closed by its X or SPAWN)
+		GuiService.SelectedObject = nil
+		ContextActionService:UnbindAction("CloseMenu")
+	end
+	CarState.MenuOpen = open
 	cash:Update(dt)
 end)

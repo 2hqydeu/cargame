@@ -138,6 +138,9 @@ local function onStep(dt)
 end
 
 local function onDriveAction(action, state)
+	if CarState.MenuOpen and state == Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass -- (A presses menu buttons on a controller)
+	end
 	if state == Enum.UserInputState.Begin then
 		CarState.Held[action] = true
 		local worked = true

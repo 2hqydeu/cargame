@@ -128,7 +128,9 @@ CarConfig.Sounds = {
 		Range = 260,
 		Loop = { 0.06, 3.94 },
 	},
-	Skid = { Id = "rbxassetid://120591681453054", Volume = 0.28, Range = 200 }, -- (SoundArt/build_car_sounds.py)
+	-- (SoundArt/build_car_sounds.py; the first, 120591681453054 at 0.28, was "a little loud
+	-- and repetitive")
+	Skid = { Id = "rbxassetid://74485202397809", Volume = 0.14, Range = 200 },
 }
 
 -- What a player can change on a car (the mod shop will sell these). Defaults are what a
@@ -165,6 +167,8 @@ CarConfig.Mods = {
 --   YawResponse             how quickly the turning follows (higher is twitchier)
 --   Push                    the throttle's extra push along the nose (studs/s²): power
 --                           pulls the car the way it points
+--   ScrubShare              how much of the friction's slowing (along the path) is kept:
+--                           at 1, wide drifts lost "almost all speed" (round seven)
 -- Round six (2026-12-08: "you have to be at pretty high speeds to begin drifting", and
 -- the momentum didn't shift the right way next to CarX): drifts start from 10 km/h, and
 -- momentum is real sliding friction plus a push along the nose, instead of the path
@@ -212,7 +216,8 @@ CarConfig.DriftKit = {
 		SpinAngle = 100,
 		YawResponse = 7,
 		MaxYawAccel = 7,
-		Push = 14,
+		Push = 16,
+		ScrubShare = 0.35,
 	},
 }
 

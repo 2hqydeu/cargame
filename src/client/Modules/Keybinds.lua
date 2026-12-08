@@ -92,20 +92,29 @@ function Keybinds.Build(parent)
 					Parent = row,
 				})
 			end
-			self.Rows[bind.Action] = { Row = row, Cap = cap, Face = face, Text = text, Value = value, ManualOnly = bind.ManualOnly }
+			self.Rows[bind.Action] = { Row = row, Cap = cap, Face = face, Text = text, Value = value, ManualOnly = bind.ManualOnly, Pad = bind.Pad }
 		end
 	end
 	self:RefreshKeys()
 	Settings.Changed.Event:Connect(function()
 		self:RefreshKeys()
 	end)
+	-- on a controller the caps show its buttons
+	local onPad = Controls.UsingPad()
+	game:GetService("UserInputService").LastInputTypeChanged:Connect(function()
+		if Controls.UsingPad() ~= onPad then
+			onPad = not onPad
+			self:RefreshKeys()
+		end
+	end)
 	return self
 end
 
--- Puts each player's own keys on the caps.
+-- Puts each player's own keys (or their controller's buttons) on the caps.
 function Keybinds:RefreshKeys()
+	local pad = Controls.UsingPad()
 	for action, r in self.Rows do
-		local name = Controls.KeyName(Settings.Key(action))
+		local name = Controls.KeyName(pad and r.Pad or Settings.Key(action))
 		r.Text.Text = name
 		r.Cap.Size = UDim2.fromOffset(#name > 1 and math.max(CAP, 12 + #name * 8) or CAP, CAP)
 	end

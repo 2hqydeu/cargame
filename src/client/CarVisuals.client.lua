@@ -192,7 +192,9 @@ local function sounds(d, dt, mine, driven)
 	if skid then
 		d.Skid += (SOUNDS.Skid.Volume * amount - d.Skid) * math.min(1, dt * 10)
 		skid.Volume = d.Skid
-		skid.PlaybackSpeed = 0.92 + 0.16 * amount
+		-- (a slow drift in pitch, different per car, so the loop doesn't sound repeated)
+		d.Seed = d.Seed or math.random() * 10
+		skid.PlaybackSpeed = 0.9 + 0.12 * amount + 0.035 * math.sin(os.clock() * 0.8 + d.Seed)
 	end
 	local rate = amount > 0.25 and (amount - 0.25) / 0.75 * 45 or 0
 	for _, smoke in d.Smoke do

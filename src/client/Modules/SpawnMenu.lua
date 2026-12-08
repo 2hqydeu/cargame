@@ -134,6 +134,7 @@ function SpawnMenu.Build(parent)
 			remotes.SpawnCar:FireServer(id)
 			self:Close()
 		end)
+		self.FirstButton = self.FirstButton or spawn -- (a controller starts here)
 	end
 	return self
 end

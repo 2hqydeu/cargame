@@ -17,6 +17,9 @@ Controls.Actions = {
 	{ Action = "ShiftUp", Label = "SHIFT UP", Key = K.E, Pad = K.ButtonR1, Hud = true, ManualOnly = true },
 	{ Action = "ShiftDown", Label = "SHIFT DOWN", Key = K.Q, Pad = K.ButtonL1, Hud = true, ManualOnly = true },
 	{ Action = "EnterExit", Label = "GET IN / OUT", Key = K.F, Pad = K.ButtonX, Hud = true },
+	-- controller only (on keyboard these are the buttons on the left)
+	{ Action = "CarsMenu", Label = "CARS MENU", Pad = K.DPadDown },
+	{ Action = "SettingsMenu", Label = "SETTINGS", Pad = K.DPadUp },
 }
 
 Controls.ByAction = {}
@@ -49,11 +52,25 @@ local NAMES = {
 	Right = "RIGHT",
 	Zero = "0", One = "1", Two = "2", Three = "3", Four = "4",
 	Five = "5", Six = "6", Seven = "7", Eight = "8", Nine = "9",
+	-- controller buttons
+	ButtonA = "A", ButtonB = "B", ButtonX = "X", ButtonY = "Y",
+	ButtonR1 = "RB", ButtonL1 = "LB", ButtonR2 = "RT", ButtonL2 = "LT",
+	DPadUp = "D-UP", DPadDown = "D-DOWN", DPadLeft = "D-LEFT", DPadRight = "D-RIGHT",
+	ButtonSelect = "VIEW", ButtonStart = "MENU",
 }
 
--- What a keycap shows for a key.
+-- What a keycap shows for a key or controller button.
 function Controls.KeyName(code)
+	if not code then
+		return "-"
+	end
 	return NAMES[code.Name] or string.upper(code.Name)
+end
+
+-- Whether the player is on a controller right now (their last input was one).
+function Controls.UsingPad()
+	local kind = game:GetService("UserInputService"):GetLastInputType()
+	return string.sub(kind.Name, 1, 7) == "Gamepad"
 end
 
 return Controls

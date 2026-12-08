@@ -510,12 +510,17 @@ function CarPhysics:Step(dt, input)
 			local right = cf.RightVector
 			local side = flatVel:Dot(right)
 			local stopSide = math.abs(side) / dt -- (friction never pushes past stopping the slide)
+			local path = flatVel.Unit
 			local function sideways(grip)
 				return right * (-math.sign(side) * math.min(grip, stopSide))
 			end
+			-- the part of the friction that slows the car (along its path) is cut to
+			-- ScrubShare: whole, wide drifts stopped dead
+			local friction = sideways(drift.Grip + drift.OffThrottleGrip * (1 - throttle))
+			local slowing = path * friction:Dot(path)
+			friction += slowing * (drift.ScrubShare - 1)
 			local push = look * (drift.Push * throttle)
-			local accel = sideways(drift.Grip + drift.OffThrottleGrip * (1 - throttle)) + push
-			chassis:ApplyImpulse(accel * mass * dt * blend)
+			chassis:ApplyImpulse((friction + push) * mass * dt * blend)
 
 			-- how fast the path bends on the throttle (positive is turning left): the hold
 			-- turns the car that fast, so the angle stays put

@@ -38,17 +38,20 @@ def loopable(x, fade):
     return np.concatenate([tail * (1 - ramp) + head * ramp, body])
 
 
-def skid(seconds=2.6):
+def skid(seconds=7.0):
+    """Version two: the first (2.2 s, a bright steady squeal) was "a little loud and
+    repetitive". Longer, lower, a wandering pitch that swells and fades, and more of the
+    rubber's hiss and rumble than the tone."""
     n = int(seconds * RATE)
-    t = np.arange(n) / RATE
-    f0 = 760 * (1 + smooth_noise(n, 9, 0.05) + smooth_noise(n, 60, 0.008))
+    f0 = 620 * (1 + smooth_noise(n, 14, 0.09) + smooth_noise(n, 70, 0.012))
     phase = 2 * np.pi * np.cumsum(f0) / RATE
-    tone = np.sin(phase) + 0.35 * np.sin(2 * phase + 0.4) + 0.12 * np.sin(3 * phase + 1.1)
-    tone *= 0.78 + 0.22 * (0.5 + 0.5 * smooth_noise(n, 30, 1.0))
-    hiss = band_noise(n, 1400, 5200) * (0.8 + 0.2 * smooth_noise(n, 40, 1.0))
-    rumble = band_noise(n, 90, 400)
-    x = 0.62 * tone / np.max(np.abs(tone)) + 0.26 * hiss + 0.12 * rumble
-    return loopable(x, 0.4)
+    tone = np.sin(phase) + 0.22 * np.sin(2 * phase + 0.4) + 0.05 * np.sin(3 * phase + 1.1)
+    swell = 0.55 + 0.45 * (0.5 + 0.5 * smooth_noise(n, 18, 1.0))
+    tone *= swell
+    hiss = band_noise(n, 900, 4200) * (0.75 + 0.25 * smooth_noise(n, 50, 1.0))
+    rumble = band_noise(n, 70, 320) * (0.8 + 0.2 * smooth_noise(n, 25, 1.0))
+    x = 0.45 * tone / np.max(np.abs(tone)) + 0.33 * hiss + 0.22 * rumble
+    return loopable(x, 0.6)
 
 
 def write(name, x):

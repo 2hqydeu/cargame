@@ -58,11 +58,15 @@ function SettingsMenu.Build(parent)
 			end)
 		end)
 		self.UnitButtons[u] = b
+		self.FirstButton = self.FirstButton or b -- (a controller starts here)
 	end
 
 	-- keys
 	heading(body, 3, "KEYBINDS")
 	for i, a in Controls.Actions do
+		if not a.Key then
+			continue -- (controller-only actions)
+		end
 		local row = UI.new("Frame", { LayoutOrder = 3 + i, Size = UDim2.new(1, 0, 0, ROW), BackgroundTransparency = 1, ZIndex = 22, Parent = body })
 		UI.label({
 			Size = UDim2.new(1, -130, 1, 0),
