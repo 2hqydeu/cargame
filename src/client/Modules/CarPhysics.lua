@@ -519,7 +519,10 @@ function CarPhysics:Step(dt, input)
 			local friction = sideways(drift.Grip + drift.OffThrottleGrip * (1 - throttle))
 			local slowing = path * friction:Dot(path)
 			friction += slowing * (drift.ScrubShare - 1)
-			local push = look * (drift.Push * throttle)
+			-- (only as much push as the car is sideways: it makes up for the slide's drag,
+			-- it isn't extra power; at full strength straight on, drift mode out-ran the
+			-- regular car by 30 mph)
+			local push = look * (drift.Push * throttle * math.abs(math.sin(slideAngle)))
 			chassis:ApplyImpulse((friction + push) * mass * dt * blend)
 
 			-- how fast the path bends on the throttle (positive is turning left): the hold

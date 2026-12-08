@@ -17,20 +17,22 @@ CarConfig.Cars = {
 		Name = "Starter Sedan",
 		Model = "StarterCar", -- Shared/CarModels/StarterCar
 		Order = 1, -- (its place in the spawn menu)
-		Stats = { TopMph = 115, ZeroToSixty = 5.5 }, -- shown in the spawn menu (worked out, roughly)
+		Stats = { TopMph = 115, ZeroToSixty = 4.6 }, -- shown in the spawn menu (worked out, roughly)
 		Drive = "RWD", -- RWD, FWD or AWD
 		GaugeMax = { MPH = 160, KMH = 260 }, -- the speedometer's top number in each unit
 
-		-- About 0-60 mph in 5.5 s and 115 mph flat out: a sporty sedan. The torque is strong
-		-- low down so it pulls away hard (the user found 7.5 s "freakishly long" to get
-		-- going, and 100 km/h in 2 s unreal before that).
+		-- About 0-60 mph in 4.6 s and 115 mph flat out: a quick sporty sedan. The torque is
+		-- strong low down so it pulls away hard. (History: 100 km/h in 2 s was unreal; 0-60
+		-- in 7.5 s was "freakishly long" to get going; at 5.5 s the user was "lucky to even
+		-- reach 60" on the track, next to the drift kit's extra power and push.) The drift
+		-- kit uses this same engine.
 		Engine = {
 			IdleRpm = 900,
 			Redline = 7000,
 			Limiter = 7300,
 			-- share of peak torque at each point of the rev range (rpm / redline)
 			Torque = { { 0, 0.72 }, { 0.2, 0.86 }, { 0.45, 1 }, { 0.8, 0.97 }, { 1, 0.85 }, { 1.1, 0.7 } },
-			Power = 1.9, -- studs/s² of push per unit of (gear ratio x final drive) at peak torque
+			Power = 2.4, -- studs/s² of push per unit of (gear ratio x final drive) at peak torque
 			EngineBrake = 3, -- studs/s² of slowing off the throttle, at redline
 			LaunchRpm = 1500, -- the clutch slips up to this at a standing start (low, so the revs build)
 		},
@@ -56,11 +58,11 @@ CarConfig.Cars = {
 		-- pushed too hard mostly runs wide; but a lift, a stab of the handbrake or too much
 		-- throttle in a low gear can still swing the tail (the user wants oversteer to be
 		-- possible, just not easy).
-		-- (Grip was 96/102: about 2.8 g at this scale, and the user took every corner at 70
-		-- mph without braking. Now about 1.6 g: a sporty car on good tires.)
+		-- (Grip was 96/102, about 2.8 g at this scale: the user took every corner at 70 mph
+		-- without braking. At 58/62, 1.6 g, it "hardly turns at all". Now about 1.9 g.)
 		Tires = {
-			Grip = 58, -- most sideways push the front tires give (studs/s²)
-			RearGrip = 62,
+			Grip = 66, -- most sideways push the front tires give (studs/s²)
+			RearGrip = 70,
 			PeakSlip = 7, -- degrees of slip where the front's grip peaks
 			RearPeakSlip = 6, -- and the rear's (lower is a stiffer, more planted rear)
 			Slide = 0.86, -- share of grip left once a tire is sliding past its peak
@@ -70,23 +72,24 @@ CarConfig.Cars = {
 		},
 
 		-- Less lock the faster you go (a keyboard steers all or nothing): half of the
-		-- difference is gone by FalloffKmh.
+		-- difference is gone by FalloffKmh. (At 6° and 55 km/h the user found the steering
+		-- "stiff as hell".)
 		Steering = {
 			MaxAngle = 34, -- degrees at a standstill
-			MinAngle = 6, -- what's left at high speed
-			FalloffKmh = 55,
-			Speed = 5, -- how fast the wheels turn in (slower at speed)
+			MinAngle = 9, -- what's left at high speed
+			FalloffKmh = 70,
+			Speed = 6, -- how fast the wheels turn in (slower at speed)
 			Return = 8, -- and back
 		},
 
 		Brakes = {
-			Accel = 54, -- studs/s² (about what the tires can take)
+			Accel = 60, -- studs/s² (about what the tires can take)
 			FrontShare = 0.6,
 			Handbrake = 0.42, -- rear grip left while the handbrake is held
 		},
 
 		Aero = {
-			Drag = 0.00017, -- x speed² (studs/s²)
+			Drag = 0.00022, -- x speed² (studs/s²)
 			Downforce = 0.0012, -- x speed² (studs/s² pushing the car onto the road)
 		},
 
@@ -195,9 +198,10 @@ CarConfig.Mods = {
 -- holding into a drift keeps rotating it, and past SpinAngle you spin out for real (the
 -- user wants 180s and 360s possible, just not easy).
 CarConfig.DriftKit = {
-	Tires = { RearGrip = 54, RearPeakSlip = 7, Slide = 0.8, Combined = 0.65 },
-	Steering = { MaxAngle = 45, MinAngle = 12, FalloffKmh = 80, Speed = 7 },
-	Engine = { Power = 2.2 },
+	-- (no Engine here: the drift kit has the regular car's engine, so the two modes pull
+	-- the same; it was 15% stronger and out-ran the regular car)
+	Tires = { RearGrip = 60, RearPeakSlip = 7, Slide = 0.8, Combined = 0.65 },
+	Steering = { MaxAngle = 45, MinAngle = 14, FalloffKmh = 80, Speed = 7 },
 	Stability = { MaxAngle = 30, Strength = 2.5, SpinAngle = 60 },
 	Drift = {
 		MinKmh = 10,
