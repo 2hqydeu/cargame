@@ -4,7 +4,7 @@ A Roblox driving game in flat low-poly color (the look of NOCTURNE's guns and Oa
 
 - Place: "vehicle experience", placeId 106396451120192 (universe 10782262007). Owner: hqydeu, userId 1548584680. Rojo serves on port **34880** (NOCTURNE is 34872).
 - Repo: github.com/2hqydeu/cargame (branch main). Commit and push after each piece of work.
-- Uploaded: starter car 132611236173633, track 84095112937932 (both Models, turned 180° on upload: `MeshRotation` { 0, 180, 0 }), cash icon 81846925515362, tire skid 120591681453054.
+- Uploaded: starter car 132611236173633, track 84095112937932 (both Models, turned 180° on upload: `MeshRotation` { 0, 180, 0 }), cash icon 81846925515362, tire skid 120591681453054, engine loop 77215244922157 (the user's recording).
 - This file is the current truth. Keep it short and correct: when something here changes, update it in the same change.
 
 ## Where things are

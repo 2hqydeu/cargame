@@ -46,6 +46,10 @@ local function loop(parent, info)
 	s.RollOffMode = Enum.RollOffMode.InverseTapered
 	s.RollOffMinDistance = 14
 	s.RollOffMaxDistance = info.Range or 250
+	if info.Loop then -- (skip a fade at the file's start or end, so the loop doesn't dip)
+		s.PlaybackRegionsEnabled = true
+		s.LoopRegion = NumberRange.new(info.Loop[1], info.Loop[2])
+	end
 	s.Parent = parent
 	s:Play()
 	return s

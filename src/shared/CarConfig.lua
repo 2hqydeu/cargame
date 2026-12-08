@@ -102,9 +102,19 @@ CarConfig.Cars = {
 
 -- Car sounds (CarVisuals plays them on every car). The engine is one steady recording:
 -- its pitch climbs from IdleSpeed at idle to RedlineSpeed at the redline, and it's
--- IdleVolume of Volume off the throttle. Ids nil: no sound.
+-- IdleVolume of Volume off the throttle. Loop: the part of the file that loops (its first
+-- 60 ms fade in). Ids nil: no sound.
 CarConfig.Sounds = {
-	Engine = { Id = nil, Volume = 0.6, IdleVolume = 0.45, IdleSpeed = 0.85, RedlineSpeed = 2.0, Range = 260 },
+	-- the user's idle recording (SoundArt/u_bbjk721jdd-engine-idle-byte_6-229112.mp3, 3.96 s, peak 0.42)
+	Engine = {
+		Id = "rbxassetid://77215244922157",
+		Volume = 0.6,
+		IdleVolume = 0.45,
+		IdleSpeed = 0.85,
+		RedlineSpeed = 2.0,
+		Range = 260,
+		Loop = { 0.06, 3.94 },
+	},
 	Skid = { Id = "rbxassetid://120591681453054", Volume = 0.28, Range = 200 }, -- (SoundArt/build_car_sounds.py)
 }
 
