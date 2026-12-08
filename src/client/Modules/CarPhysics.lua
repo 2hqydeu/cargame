@@ -191,10 +191,27 @@ function CarPhysics:Step(dt, input)
 	self.Kmh = math.abs(speed) * KMH
 	local share = mass / 4
 
-	-- steering: less lock, turned in more slowly, the faster you go
+	-- how far the car slides sideways: the angle between its nose and where it's going
+	-- (positive when it's going to the right of its nose)
+	local flatVel = vel - up * vel:Dot(up)
+	local vSide = flatVel:Dot(cf.RightVector)
+	local slideAngle = speed > 3 and math.atan2(vSide, speed) or 0
+	self.SlideAngle = slideAngle
+
+	-- steering: less lock, turned in more slowly, the faster you go. With the drift kit
+	-- the front wheels also turn toward where the car is going (counter-steer), so
+	-- holding a direction holds a drift instead of spinning.
 	local st = tune.Steering
+	local drift = tune.Drift
 	local lock = st.MinAngle + (st.MaxAngle - st.MinAngle) / (1 + (self.Kmh / st.FalloffKmh) ^ 1.6)
 	local target = input.Steer * math.rad(lock)
+	if drift and speed > 4 then
+		-- mid-drift, steering trims the angle (less lock) around the counter-steer
+		local most = math.rad(drift.MaxAssist)
+		local sliding = math.min(math.abs(slideAngle) / most, 1)
+		target = target * (1 - 0.55 * sliding) + math.clamp(slideAngle, -most, most) * drift.CounterSteer
+	end
+	target = math.clamp(target, -math.rad(st.MaxAngle), math.rad(st.MaxAngle))
 	local rate = input.Steer ~= 0 and st.Speed / (1 + self.Kmh / 120) or st.Return
 	self.SteerAngle += (target - self.SteerAngle) * math.min(1, rate * dt)
 
@@ -217,9 +234,12 @@ function CarPhysics:Step(dt, input)
 		targetRpm = math.max(self:RoadRpm(self.Gear), free)
 		follow = 6
 	else
+		-- a standing start: the clutch slips a little above idle, so the revs (and the
+		-- engine's note) climb with the car instead of jumping
 		local launch = en.IdleRpm + (en.LaunchRpm - en.IdleRpm) * throttle
-		targetRpm = math.max(self:RoadRpm(self.Gear), launch)
-		follow = 18
+		local road = self:RoadRpm(self.Gear)
+		targetRpm = math.max(road, launch)
+		follow = road >= launch and 18 or 6
 	end
 	self.Rpm += (targetRpm - self.Rpm) * math.min(1, follow * dt)
 	self.Rpm = math.clamp(self.Rpm, en.IdleRpm * 0.8, en.Limiter + 150)
@@ -351,6 +371,28 @@ function CarPhysics:Step(dt, input)
 		end
 	end
 	self.Spinning = spinning
+
+	-- Stability: past Stability.MaxAngle of slide, turning that makes the slide worse is
+	-- taken away, harder the further past it is, so the car can't spin out (the stock
+	-- car allows a little slide, the drift kit a lot).
+	local stability = tune.Stability
+	if stability and grounded >= 2 and speed > 6 then
+		local over = math.abs(slideAngle) - math.rad(stability.MaxAngle)
+		local yaw = chassis.AssemblyAngularVelocity:Dot(up)
+		if over > 0 and yaw * slideAngle > 0 then -- (turning the same way the slide grows)
+			local size = chassis.Size
+			local inertia = mass * (size.X * size.X + size.Z * size.Z) / 12
+			local cut = math.min(1, stability.Strength * dt * (0.4 + over / math.rad(10)))
+			chassis:ApplyAngularImpulse(-up * yaw * inertia * cut)
+		end
+	end
+
+	-- Drift push: while sliding on the throttle with the drift kit, a push along the
+	-- way the car is going makes up for the speed the sideways tires scrub off.
+	if drift and grounded >= 3 and speed > 6 and throttle > 0.1 and math.abs(slideAngle) > math.rad(drift.PushFrom) then
+		local dir = flatVel.Magnitude > 0.1 and flatVel.Unit or look
+		chassis:ApplyImpulse(dir * (drift.Push * throttle * mass * dt))
+	end
 
 	-- air: drag always, downforce on the ground
 	local sp = vel.Magnitude

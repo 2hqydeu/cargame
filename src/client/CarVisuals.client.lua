@@ -126,13 +126,26 @@ local function sounds(d, dt, mine, driven)
 	if engine then
 		local info = SOUNDS.Engine
 		local en = d.Tune.Engine
+		-- starting up: getting in winds the engine up from a low growl to idle over a second
+		if driven and not d.Running then
+			d.Running, d.Start = true, 0
+		elseif not driven then
+			d.Running = false
+		end
+		d.Start = math.min(1, (d.Start or 1) + dt / 1.1)
+		local start = 1 - (1 - d.Start) ^ 3
 		local rpm = mine and mine.Rpm or d.Model:GetAttribute("Rpm") or en.IdleRpm
 		local throttle = mine and (mine.Throttle or 0) or d.Model:GetAttribute("Throttle") or 0
-		local revs = math.clamp((rpm - en.IdleRpm) / (en.Redline - en.IdleRpm), 0, 1.1)
-		local want = driven and info.Volume * (info.IdleVolume + (1 - info.IdleVolume) * math.max(throttle, revs * 0.5)) or 0
-		d.Engine += (want - d.Engine) * math.min(1, dt * 8)
+		-- the note follows the revs (smoothed: other cars' arrive 10 times a second), and
+		-- the loudness mostly follows the revs too, so it builds as the car pulls away
+		d.Rpm = d.Rpm and d.Rpm + (rpm - d.Rpm) * math.min(1, dt * 12) or rpm
+		d.Throttle = (d.Throttle or 0) + (throttle - (d.Throttle or 0)) * math.min(1, dt * 5)
+		local revs = math.clamp((d.Rpm - en.IdleRpm) / (en.Redline - en.IdleRpm), 0, 1.1)
+		local loud = info.IdleVolume + (1 - info.IdleVolume) * math.min(1, 0.6 * revs + 0.4 * d.Throttle)
+		local want = driven and info.Volume * loud * start or 0
+		d.Engine += (want - d.Engine) * math.min(1, dt * (driven and 6 or 3))
 		engine.Volume = d.Engine
-		engine.PlaybackSpeed = info.IdleSpeed + (info.RedlineSpeed - info.IdleSpeed) * revs
+		engine.PlaybackSpeed = (info.IdleSpeed + (info.RedlineSpeed - info.IdleSpeed) * revs) * (0.55 + 0.45 * start)
 	end
 	local skid = d.SkidSound
 	if skid then

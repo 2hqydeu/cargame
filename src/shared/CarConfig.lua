@@ -17,24 +17,26 @@ CarConfig.Cars = {
 		Name = "Starter Sedan",
 		Model = "StarterCar", -- Shared/CarModels/StarterCar
 		Order = 1, -- (its place in the spawn menu)
-		Stats = { TopMph = 110, ZeroToSixty = 7.5 }, -- shown in the spawn menu (measured, roughly)
+		Stats = { TopMph = 115, ZeroToSixty = 5.5 }, -- shown in the spawn menu (worked out, roughly)
 		Drive = "RWD", -- RWD, FWD or AWD
 		GaugeMax = { MPH = 160, KMH = 260 }, -- the speedometer's top number in each unit
 
-		-- About 0-60 mph in 7.5 s and 110 mph flat out, like a real family sedan.
+		-- About 0-60 mph in 5.5 s and 115 mph flat out: a sporty sedan. The torque is strong
+		-- low down so it pulls away hard (the user found 7.5 s "freakishly long" to get
+		-- going, and 100 km/h in 2 s unreal before that).
 		Engine = {
 			IdleRpm = 900,
 			Redline = 7000,
 			Limiter = 7300,
 			-- share of peak torque at each point of the rev range (rpm / redline)
-			Torque = { { 0, 0.55 }, { 0.3, 0.8 }, { 0.6, 1 }, { 0.85, 0.96 }, { 1, 0.82 }, { 1.1, 0.7 } },
-			Power = 1.5, -- studs/s² of push per unit of (gear ratio x final drive) at peak torque
+			Torque = { { 0, 0.72 }, { 0.2, 0.86 }, { 0.45, 1 }, { 0.8, 0.97 }, { 1, 0.85 }, { 1.1, 0.7 } },
+			Power = 1.9, -- studs/s² of push per unit of (gear ratio x final drive) at peak torque
 			EngineBrake = 3, -- studs/s² of slowing off the throttle, at redline
-			LaunchRpm = 2400, -- the clutch slips up to this at a standing start
+			LaunchRpm = 1500, -- the clutch slips up to this at a standing start (low, so the revs build)
 		},
 
 		Gearbox = {
-			Ratios = { 3.4, 2.25, 1.65, 1.25, 0.98 },
+			Ratios = { 3.6, 2.3, 1.68, 1.27, 0.98 },
 			Reverse = 3.3,
 			FinalDrive = 3.5,
 			ShiftTime = 0.22, -- seconds with no drive while a gear goes in
@@ -80,9 +82,13 @@ CarConfig.Cars = {
 		},
 
 		Aero = {
-			Drag = 0.00013, -- x speed² (studs/s²)
+			Drag = 0.00017, -- x speed² (studs/s²)
 			Downforce = 0.0012, -- x speed² (studs/s² pushing the car onto the road)
 		},
+
+		-- Past MaxAngle degrees of sideways slide, turning that would make it worse is
+		-- taken away (Strength: how hard), so the car never spins out.
+		Stability = { MaxAngle = 14, Strength = 5 },
 
 		Wheels = {
 			Radius = 1.15,
@@ -132,14 +138,23 @@ CarConfig.Mods = {
 	DriftKit = { Default = false },
 }
 
--- The drift kit: a looser rear end that lets go and stays sideways (the throttle eats
--- all of the rear's sideways grip), more steering lock to hold the angle, and more power
--- to keep the rear wheels spinning.
+-- The drift kit. The rear lets go before the front (lower rear grip) and the throttle eats
+-- most of its sideways grip, so power or a tap of the handbrake swings the tail out, and
+-- lifting off brings it back. Then three helpers make it holdable rather than a spin:
+--   * Drift.CounterSteer: the front wheels turn toward where the car is going by that
+--     share of the slide angle (up to MaxAssist degrees), so letting go of the steering
+--     holds the drift; steering trims it (into the turn tightens, away straightens).
+--   * Stability.MaxAngle: past 50 degrees of slide the spin is taken away.
+--   * Drift.Push: on the throttle past PushFrom degrees, a push along the way the car is
+--     going (studs/s²) makes up for the speed the sideways tires scrub off.
+-- (The first drift kit was only a slippery rear; the user called it unplayable.)
 CarConfig.DriftKit = {
-	Tires = { RearGrip = 66, RearPeakSlip = 10, Slide = 0.6, Combined = 1 },
-	Steering = { MaxAngle = 52, MinAngle = 16, FalloffKmh = 70 },
-	Engine = { Power = 1.95 },
+	Tires = { Grip = 100, RearGrip = 72, RearPeakSlip = 9, Slide = 0.74, Combined = 0.9 },
+	Steering = { MaxAngle = 55, MinAngle = 24, FalloffKmh = 80, Speed = 8, Return = 10 },
+	Engine = { Power = 2.4 },
 	Brakes = { Handbrake = 0.3 },
+	Stability = { MaxAngle = 50, Strength = 6 },
+	Drift = { CounterSteer = 0.85, MaxAssist = 45, Push = 9, PushFrom = 8 },
 }
 
 local function copy(t)

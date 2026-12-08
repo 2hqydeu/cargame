@@ -14,10 +14,12 @@ local ChaseCam = {}
 local BIND = "CarChaseCam"
 local HEIGHT = 3.4 -- what the camera looks at, above the car's ground point
 local PITCH = math.rad(13)
-local PITCH_MIN, PITCH_MAX = -0.12, 1.2 -- what looking round adds to PITCH (radians)
+-- What looking round adds to PITCH (radians): down to about 40 degrees below the car (the
+-- camera stops at the ground and looks up at the underside) and up to 80 above it.
+local PITCH_MIN, PITCH_MAX = -0.93, 1.17
 local DIST_MIN, DIST_MAX = 13, 32
-local HOLD = 1.4 -- seconds a look round holds after you stop moving it
-local SETTLE = 1.8 -- how quickly it eases back after that
+local HOLD = 0.9 -- seconds a look round holds after you stop moving it
+local SETTLE = 2.6 -- how quickly it eases back after that
 
 local camera = workspace.CurrentCamera
 local car, center
@@ -101,6 +103,9 @@ local function step(dt)
 	end
 
 	local ahead = focus + turn:VectorToWorldSpace(Vector3.new(0, 0, -8)) * Vector3.new(1, 0, 1) + Vector3.new(0, -0.6, 0)
+	-- looking up from low down, aim at the car's belly instead of the road ahead
+	local low = math.clamp(-(PITCH + orbitPitch) / 0.5, 0, 1)
+	ahead = ahead:Lerp(focus + Vector3.new(0, -2, 0), low)
 	camera.CFrame = CFrame.lookAt(want, ahead)
 	local targetFov = 70 + 14 * math.clamp((kmh - 40) / 170, 0, 1)
 	fov += (targetFov - fov) * (1 - math.exp(-dt * 3))
