@@ -20,6 +20,10 @@ local Track = require(script.Parent:WaitForChild("Track"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 
+-- (also set in the project file and the place; set here too in case the place wasn't
+-- saved with it: characters are loaded by onPlayer, once the track exists)
+Players.CharacterAutoLoads = false
+
 local ENTER_RANGE = 16 -- studs from the car's middle to get in
 
 -- Collision groups: cars hit the world and each other; drivers (hidden inside) hit
@@ -383,12 +387,8 @@ local function onPlayer(player)
 	end)
 	-- Characters only load once the track (and its paddock spawn) exists: with
 	-- CharacterAutoLoads on, the first player appeared before it, at the map's middle,
-	-- on the bridge.
-	if not player.Character then
-		task.spawn(player.LoadCharacter, player)
-	else
-		task.spawn(onCharacter, player, player.Character)
-	end
+	-- on the bridge. (Anyone who did appear early is reloaded onto the paddock.)
+	task.spawn(player.LoadCharacter, player)
 	Progress.Load(player)
 end
 Players.PlayerAdded:Connect(onPlayer)
