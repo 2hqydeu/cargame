@@ -37,6 +37,16 @@ return {
 		},
 	},
 
+	-- Rim styles (the Rims mod): each replaces Wheel_Rim. From CarArt/build_starter_car.py
+	-- (build_rims, export_rims), uploaded as their own pack.
+	RimPackId = 77180837520261,
+	RimStyles = {
+		FiveSpoke = { Name = "Rim_FiveSpoke", Color = "Rim", Center = { 3.345, 1.15, -5.4 }, Size = { 0.15, 1.52, 1.52 } },
+		Mesh = { Name = "Rim_Mesh", Color = "Rim", Center = { 3.345, 1.15, -5.4 }, Size = { 0.13, 1.52, 1.52 } },
+		DeepDish = { Name = "Rim_DeepDish", Color = "Rim", Center = { 3.28, 1.15, -5.4 }, Size = { 0.28, 1.54, 1.54 } },
+		Turbine = { Name = "Rim_Turbine", Color = "Rim", Center = { 3.304, 1.15, -5.4 }, Size = { 0.273, 1.52, 1.52 } },
+	},
+
 	-- Used while the meshes aren't loaded (or never uploaded): plain blocks.
 	Blocks = {
 		{ Color = "Paint", Center = { 0, 1.95, 0 }, Size = { 7, 2.3, 17 } },

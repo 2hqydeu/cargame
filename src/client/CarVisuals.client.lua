@@ -167,10 +167,19 @@ local function sounds(d, dt, mine, driven)
 		d.Throttle = (d.Throttle or 0) + (throttle - (d.Throttle or 0)) * math.min(1, dt * 5)
 		local revs = math.clamp((d.Rpm - en.IdleRpm) / (en.Redline - en.IdleRpm), 0, 1.1)
 		local loud = info.IdleVolume + (1 - info.IdleVolume) * math.min(1, 0.6 * revs + 0.4 * d.Throttle)
-		local want = driven and info.Volume * loud * start or 0
+		-- Life in the note (one steady recording droned "burrrr endlessly"): at idle a
+		-- slow uneven lope in pitch and loudness, like a real engine hunting; on the
+		-- throttle a little wander; lifting off drops it quieter than holding revs.
+		d.Seed = d.Seed or math.random() * 100
+		local t = os.clock()
+		local idle = 1 - math.clamp(revs * 3, 0, 1)
+		local lope = idle * (0.035 * math.sin(t * 5.3 + d.Seed) + 0.025 * math.noise(t * 2.1, d.Seed))
+		local wander = 0.012 * math.noise(t * 0.9, d.Seed + 7)
+		local offLoad = (1 - d.Throttle) * revs * 0.25
+		local want = driven and info.Volume * loud * start * (1 + lope * 3 - offLoad) or 0
 		d.Engine += (want - d.Engine) * math.min(1, dt * (driven and 6 or 3))
-		engine.Volume = d.Engine
-		engine.PlaybackSpeed = (info.IdleSpeed + (info.RedlineSpeed - info.IdleSpeed) * revs) * (0.55 + 0.45 * start)
+		engine.Volume = math.max(0, d.Engine)
+		engine.PlaybackSpeed = (info.IdleSpeed + (info.RedlineSpeed - info.IdleSpeed) * revs) * (0.55 + 0.45 * start) * (1 + lope + wander)
 	end
 	-- how hard the tires are sliding: the skid's loudness and the smoke
 	local v = chassis.AssemblyLinearVelocity

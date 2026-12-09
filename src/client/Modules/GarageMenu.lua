@@ -1,11 +1,14 @@
--- The GARAGE: your car turning on the left with whatever you've picked fitted, the
--- categories (Shared.ModShop) and their options on the right, and one button that buys
--- (if you don't own it yet) and fits the picked option. Fitting rebuilds your car where
--- it stands. The server keeps what's owned and fitted (Garage remote).
+-- The GARAGE: your car on a lit floor on the left with whatever you've picked fitted
+-- (drag to turn the camera round it, scroll to zoom; it turns on its own again after a
+-- moment), the categories (Shared.ModShop) and their options on the right, and one
+-- button that buys (if you don't own it yet) and fits the picked option. Fitting
+-- rebuilds your car where it stands. The server keeps what's owned and fitted (Garage
+-- remote).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CarBuilder = require(Shared:WaitForChild("CarBuilder"))
@@ -18,18 +21,33 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local GarageMenu = {}
 GarageMenu.__index = GarageMenu
 
-local SIZE = Vector2.new(880, 560)
-local PREVIEW_W = 460
-local TAB_W = 140
+local SIZE = Vector2.new(1120, 700)
+local PREVIEW_W = 640
+local TAB_W = 170
+local FOCUS = Vector3.new(0, 2.6, 0) -- what the preview camera looks at
+local ZOOM_MIN, ZOOM_MAX = 22, 44
 
 local function color(v)
 	return Color3.fromRGB(v[1], v[2], v[3])
 end
 
--- A car model for the preview: wheels dropped to the ground, tilted by the camber.
+local function anchorAll(model)
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+		end
+	end
+end
+
+-- A car model for the preview, standing as it does on the road: wheels hung where the
+-- springs rest, tilted by the camber, and the whole car lifted or dropped so the tires
+-- touch the floor (so ride height and wheel size show). Underglow can't light a
+-- preview window, so a soft glow on the floor stands in for it.
 local function previewModel(carId, mods)
 	local model, tune = CarBuilder.Build(carId, mods)
-	local drop = Vector3.new(0, tune.Suspension.MountY - tune.Wheels.Radius, 0)
+	local susp = tune.Suspension
+	local rest = susp.Travel * (1 - susp.Sag)
+	local drop = Vector3.new(0, rest, 0)
 	local camber = math.rad(tune.Camber or 0)
 	for _, hub in model:GetChildren() do
 		if string.sub(hub.Name, 1, 5) == "Wheel" and hub:IsA("BasePart") then
@@ -44,11 +62,23 @@ local function previewModel(carId, mods)
 			hub.CFrame = center
 		end
 	end
-	for _, p in model:GetDescendants() do
-		if p:IsA("BasePart") then
-			p.Anchored = true
-		end
+	local ground = susp.MountY - rest - tune.Wheels.Radius -- (the road, in car space)
+	if typeof(tune.Underglow) == "Color3" then
+		local glow = Instance.new("Part")
+		glow.Name = "GlowFloor"
+		glow.Material = Enum.Material.Neon
+		glow.Color = tune.Underglow
+		glow.Transparency = 0.45
+		glow.Size = Vector3.new(1, 1, 1)
+		glow.CFrame = CFrame.new(0, ground + 0.06, 0)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Scale = Vector3.new(10, 0.05, 21)
+		mesh.Parent = glow
+		glow.Parent = model
 	end
+	anchorAll(model)
+	model:PivotTo(CFrame.new(0, -ground, 0))
 	return model
 end
 
@@ -74,35 +104,88 @@ function GarageMenu.Build(parent)
 		ZIndex = 21,
 		Parent = body,
 	}, { UI.corner(12) })
+	-- (bright: the first preview was "really dark... you can hardly see anything")
 	self.View = UI.new("ViewportFrame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		Ambient = Color3.fromRGB(150, 150, 160),
-		LightColor = Color3.fromRGB(255, 250, 240),
-		LightDirection = Vector3.new(-0.4, -1, -0.6),
+		Ambient = Color3.fromRGB(196, 198, 206),
+		LightColor = Color3.fromRGB(255, 252, 246),
+		LightDirection = Vector3.new(-0.35, -1, -0.5),
 		ZIndex = 22,
 		Parent = preview,
 	})
 	local camera = Instance.new("Camera")
-	camera.FieldOfView = 36
-	camera.CFrame = CFrame.lookAt(Vector3.new(15, 6.2, -19.5), Vector3.new(0, 1.9, 0))
+	camera.FieldOfView = 38
 	camera.Parent = self.View
 	self.View.CurrentCamera = camera
+	self.Camera = camera
+	-- a floor for the car to stand on
+	local floor = Instance.new("Part")
+	floor.Shape = Enum.PartType.Cylinder
+	floor.Anchored = true
+	floor.Size = Vector3.new(0.4, 46, 46)
+	floor.CFrame = CFrame.new(0, -0.2, 0) * CFrame.Angles(0, 0, math.rad(90))
+	floor.Color = Color3.fromRGB(58, 60, 66)
+	floor.Material = Enum.Material.SmoothPlastic
+	floor.Parent = self.View
+	-- the camera: drag to turn it round the car, scroll to zoom; it turns on its own
+	-- again a couple of seconds after you let go
+	self.Yaw, self.Pitch, self.Zoom = math.rad(140), math.rad(16), 31
+	self.LastTouch = 0
+	self.View.InputBegan:Connect(function(input)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+			self.Dragging = true
+			self.LastTouch = os.clock()
+		elseif kind == Enum.UserInputType.MouseWheel then
+			self.Zoom = math.clamp(self.Zoom - input.Position.Z * 2.5, ZOOM_MIN, ZOOM_MAX)
+			self.LastTouch = os.clock()
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if self.Dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			self.Yaw -= input.Delta.X * 0.009
+			self.Pitch = math.clamp(self.Pitch + input.Delta.Y * 0.006, math.rad(3), math.rad(70))
+			self.LastTouch = os.clock()
+		elseif input.KeyCode == Enum.KeyCode.Thumbstick2 and self.Window.Visible and input.Position.Magnitude > 0.2 then
+			self.StickX = input.Position.X
+			self.LastTouch = os.clock()
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+			self.Dragging = false
+		elseif input.KeyCode == Enum.KeyCode.Thumbstick2 then
+			self.StickX = nil
+		end
+	end)
 	self.CarName = UI.label({
-		Position = UDim2.fromOffset(16, 12),
-		Size = UDim2.new(1, -32, 0, 24),
+		Position = UDim2.fromOffset(20, 16),
+		Size = UDim2.new(1, -40, 0, 30),
 		FontFace = UI.FontHeavy,
-		TextSize = 18,
+		TextSize = 24,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 23,
+		Parent = preview,
+	})
+	UI.label({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -20, 0, 20),
+		Size = UDim2.fromOffset(260, 22),
+		TextSize = 14,
+		TextColor3 = UI.Colors.Dim,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Text = "DRAG TO TURN  ·  SCROLL TO ZOOM",
 		ZIndex = 23,
 		Parent = preview,
 	})
 	self.Cash = UI.label({
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 16, 1, -12),
-		Size = UDim2.new(1, -32, 0, 24),
+		Position = UDim2.new(0, 20, 1, -16),
+		Size = UDim2.new(1, -40, 0, 30),
 		FontFace = UI.FontHeavy,
-		TextSize = 18,
+		TextSize = 24,
 		RichText = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 23,
@@ -117,14 +200,14 @@ function GarageMenu.Build(parent)
 		ZIndex = 21,
 		Parent = body,
 	})
-	UI.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = tabs })
+	UI.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = tabs })
 	for i, c in ModShop.Categories do
 		local b = UI.button({
 			Name = c.Id,
 			LayoutOrder = i,
-			Size = UDim2.new(1, 0, 0, 38),
+			Size = UDim2.new(1, 0, 0, 48),
 			Text = c.Label,
-			TextSize = 13,
+			TextSize = 16,
 			ZIndex = 22,
 			Parent = tabs,
 		})
@@ -152,10 +235,10 @@ function GarageMenu.Build(parent)
 	})
 	self.Options = UI.new("ScrollingFrame", {
 		Name = "Options",
-		Size = UDim2.new(1, 0, 1, -118),
+		Size = UDim2.new(1, 0, 1, -142),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ScrollBarThickness = 4,
+		ScrollBarThickness = 5,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		CanvasSize = UDim2.new(),
 		ZIndex = 22,
@@ -163,19 +246,19 @@ function GarageMenu.Build(parent)
 	})
 	self.PickedName = UI.label({
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 0, 1, -82),
-		Size = UDim2.new(1, 0, 0, 24),
+		Position = UDim2.new(0, 0, 1, -100),
+		Size = UDim2.new(1, 0, 0, 30),
 		FontFace = UI.FontHeavy,
-		TextSize = 18,
+		TextSize = 24,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 22,
 		Parent = right,
 	})
 	self.PickedState = UI.label({
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 0, 1, -60),
-		Size = UDim2.new(1, 0, 0, 20),
-		TextSize = 14,
+		Position = UDim2.new(0, 0, 1, -72),
+		Size = UDim2.new(1, 0, 0, 24),
+		TextSize = 16,
 		TextColor3 = UI.Colors.Dim,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 22,
@@ -186,8 +269,8 @@ function GarageMenu.Build(parent)
 		Primary = true,
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.new(1, 0, 0, 46),
-		TextSize = 17,
+		Size = UDim2.new(1, 0, 0, 56),
+		TextSize = 20,
 		Text = "",
 		ZIndex = 22,
 		Parent = right,
@@ -222,12 +305,14 @@ function GarageMenu:Open()
 		end
 	end)
 	if not self.Spin then
-		local angle = math.rad(-30)
 		self.Spin = RunService.RenderStepped:Connect(function(dt)
-			angle += dt * 0.35
-			if self.Model then
-				self.Model:PivotTo(CFrame.Angles(0, angle, 0))
+			if self.StickX then
+				self.Yaw -= self.StickX * dt * 2.2
+			elseif not self.Dragging and os.clock() - self.LastTouch > 2.5 then
+				self.Yaw += dt * 0.3 -- (turns on its own again a moment after you let go)
 			end
+			local turn = CFrame.Angles(0, self.Yaw, 0) * CFrame.Angles(-self.Pitch, 0, 0)
+			self.Camera.CFrame = CFrame.lookAt(FOCUS + turn:VectorToWorldSpace(Vector3.new(0, 0, self.Zoom)), FOCUS)
 		end)
 	end
 	self:Refresh()
@@ -295,9 +380,9 @@ function GarageMenu:Refresh()
 		layout:Destroy()
 	end
 	if category.Kind == "Color" then
-		UI.new("UIGridLayout", { CellSize = UDim2.fromOffset(48, 48), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = self.Options })
+		UI.new("UIGridLayout", { CellSize = UDim2.fromOffset(60, 60), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = self.Options })
 	else
-		UI.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = self.Options })
+		UI.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = self.Options })
 	end
 	local shown = self:Shown(self.Category)
 	local fitted = state and state.Fitted[self.Category]
@@ -313,7 +398,7 @@ function GarageMenu:Refresh()
 				BorderSizePixel = 0,
 				Text = o.Value and "" or "NONE",
 				FontFace = UI.FontHeavy,
-				TextSize = 10,
+				TextSize = 12,
 				TextColor3 = UI.Colors.Dim,
 				ZIndex = 23,
 				Parent = self.Options,
@@ -340,7 +425,7 @@ function GarageMenu:Refresh()
 			b = UI.button({
 				Name = o.Name,
 				LayoutOrder = i,
-				Size = UDim2.new(1, -6, 0, 40),
+				Size = UDim2.new(1, -8, 0, 50),
 				Text = "",
 				ZIndex = 23,
 				Parent = self.Options,
@@ -348,7 +433,7 @@ function GarageMenu:Refresh()
 			UI.label({
 				Position = UDim2.fromOffset(12, 0),
 				Size = UDim2.new(0.6, 0, 1, 0),
-				TextSize = 15,
+				TextSize = 18,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Text = string.upper(o.Name),
 				ZIndex = 24,
@@ -358,7 +443,7 @@ function GarageMenu:Refresh()
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.new(1, -12, 0, 0),
 				Size = UDim2.new(0.4, 0, 1, 0),
-				TextSize = 13,
+				TextSize = 15,
 				TextXAlignment = Enum.TextXAlignment.Right,
 				TextColor3 = o.Name == fitted and UI.Colors.Green or UI.Colors.Dim,
 				Text = o.Name == fitted and "FITTED" or owned and "OWNED" or ("$" .. UI.commas(o.Price)),

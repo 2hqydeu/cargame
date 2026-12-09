@@ -13,22 +13,23 @@ local folder = Instance.new("Folder")
 folder.Name = "CarMeshesLoading"
 folder.Parent = ReplicatedStorage
 
+-- each car's own pack and its rim styles' pack go in one folder per car
 for _, module in CarModels:GetChildren() do
 	local data = require(module)
-	if data.MeshAssetId then
+	local meshes = Instance.new("Folder")
+	meshes.Name = module.Name
+	for _, id in { data.MeshAssetId, data.RimPackId } do
 		local loaded
 		for attempt = 1, 3 do
-			local ok, result = pcall(InsertService.LoadAsset, InsertService, data.MeshAssetId)
+			local ok, result = pcall(InsertService.LoadAsset, InsertService, id)
 			if ok then
 				loaded = result
 				break
 			end
-			warn(string.format("[CarMeshes] Loading %s failed (try %d): %s", module.Name, attempt, tostring(result)))
+			warn(string.format("[CarMeshes] Loading %s (%d) failed (try %d): %s", module.Name, id, attempt, tostring(result)))
 			task.wait(1)
 		end
 		if loaded then
-			local meshes = Instance.new("Folder")
-			meshes.Name = module.Name
 			for _, part in loaded:GetDescendants() do
 				if part:IsA("MeshPart") then
 					part.Anchored = true
@@ -38,9 +39,11 @@ for _, module in CarModels:GetChildren() do
 					part.Parent = meshes
 				end
 			end
-			meshes.Parent = folder
 			loaded:Destroy()
 		end
+	end
+	if #meshes:GetChildren() > 0 then
+		meshes.Parent = folder
 	end
 end
 

@@ -70,6 +70,11 @@ local function piece(source, info, manifest, tune, cframe, scale)
 	part.Color = color(manifest, tune, info.Color)
 	part.Material = Enum.Material[info.Material or "SmoothPlastic"]
 	part.Reflectance = info.Reflectance or 0
+	if info.Color == "Paint" then -- (the paint's finish: matte to chrome)
+		local finish = CarConfig.Finishes[tune.PaintFinish] or CarConfig.Finishes.Stock
+		part.Material = Enum.Material[finish.Material]
+		part.Reflectance = finish.Reflectance
+	end
 	part.CFrame = cframe
 	if info.Role then
 		part:SetAttribute("Role", info.Role)
@@ -160,24 +165,52 @@ function CarBuilder.Build(carId, mods)
 	end
 
 	-- underglow (a mod): a strip of light under the car
+	-- Underglow (a mod): thin LED strips tucked under the sills and bumpers, and the light
+	-- they throw on the road. (The first was one flat glowing slab under the car: "it
+	-- legit just looks like a flat rectangle".)
 	if typeof(tune.Underglow) == "Color3" then
-		local glow = Instance.new("Part")
-		dress(glow, false)
-		glow.Name = "Underglow"
-		glow.Size = Vector3.new(5.6, 0.1, 13)
-		glow.CFrame = CFrame.new(0, 0.7, 0)
-		glow.Material = Enum.Material.Neon
-		glow.Color = tune.Underglow
-		glow.Transparency = 0.2
+		local c = tune.Underglow
+		local strips = Instance.new("Model")
+		strips.Name = "Underglow"
+		strips.Parent = body
+		local function strip(size, pos)
+			local s = Instance.new("Part")
+			dress(s, false)
+			s.Name = "Strip"
+			s.Size = size
+			s.CFrame = CFrame.new(pos)
+			s.Material = Enum.Material.Neon
+			s.Color = c
+			s.Parent = strips
+			weld(chassis, s)
+			return s
+		end
+		strip(Vector3.new(0.14, 0.12, 12.4), Vector3.new(-3.05, 0.68, 0))
+		strip(Vector3.new(0.14, 0.12, 12.4), Vector3.new(3.05, 0.68, 0))
+		strip(Vector3.new(5.4, 0.12, 0.14), Vector3.new(0, 0.68, -7.3))
+		strip(Vector3.new(5.4, 0.12, 0.14), Vector3.new(0, 0.68, 7.0))
+		local emitter = strip(Vector3.new(5.6, 0.1, 13), Vector3.new(0, 0.7, 0))
+		emitter.Name = "Light"
+		emitter.Transparency = 1
 		local light = Instance.new("SurfaceLight")
 		light.Face = Enum.NormalId.Bottom
-		light.Color = tune.Underglow
-		light.Brightness = 6
-		light.Range = 12
-		light.Angle = 150
-		light.Parent = glow
-		glow.Parent = body
-		weld(chassis, glow)
+		light.Color = c
+		light.Brightness = 14
+		light.Range = 9
+		light.Angle = 170
+		light.Shadows = false
+		light.Parent = emitter
+		for _, z in { -5, 5 } do
+			local glow = Instance.new("PointLight")
+			glow.Color = c
+			glow.Brightness = 2.5
+			glow.Range = 11
+			glow.Shadows = false
+			local at = Instance.new("Attachment")
+			at.Position = Vector3.new(0, -0.3, z)
+			at.Parent = emitter
+			glow.Parent = at
+		end
 	end
 
 	-- the wheels: a hub on a Motor6D at the top of each spring, the tire and rim welded to it
@@ -208,6 +241,11 @@ function CarBuilder.Build(carId, mods)
 		-- Spring.Transform to drop it down the spring, steer it, tilt it and spin it.
 		local flip = side < 0 and CFrame.Angles(0, math.pi, 0) or CFrame.new()
 		for _, info in manifest.Wheel.Parts do
+			-- a rim style (the Rims mod) swaps the stock rim, if its mesh has loaded
+			local style = manifest.RimStyles and manifest.RimStyles[tune.Rims]
+			if info.Name == "Wheel_Rim" and style and meshes and meshes:FindFirstChild(style.Name) then
+				info = style
+			end
 			local offset = (v3(info.Center) - wheelCenter) * scale
 			local source = meshes and meshes:FindFirstChild(info.Name)
 			local p

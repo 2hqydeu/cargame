@@ -157,11 +157,19 @@ end
 -- The automatic box: picks drive or reverse from the pedals and shifts on rpm.
 function CarPhysics:_autoBox(input)
 	local gb = self.Tune.Gearbox
+	-- Reverse only on a fresh press: a brake held down since the car was moving just holds
+	-- it still. (Holding the brake to stop used to roll straight on into reverse, and
+	-- the user thought the car was rolling downhill by itself.)
+	if input.Brake <= 0 then
+		self.StopHold = false
+	elseif self.Speed > 1.5 then
+		self.StopHold = true
+	end
 	if self.Gear == -1 then
 		if input.Throttle > 0 and self.Speed > -2 then
 			self:Shift(1)
 		end
-	elseif input.Brake > 0 and input.Throttle == 0 and self.Speed < 1 then
+	elseif input.Brake > 0 and input.Throttle == 0 and self.Speed < 1 and not self.StopHold then
 		self:Shift(-1)
 	elseif self.Gear == 0 then
 		self:Shift(1)

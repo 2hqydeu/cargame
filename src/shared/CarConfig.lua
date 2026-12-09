@@ -135,8 +135,8 @@ CarConfig.Sounds = {
 	-- the user's idle recording (SoundArt/u_bbjk721jdd-engine-idle-byte_6-229112.mp3, 3.96 s, peak 0.42)
 	Engine = {
 		Id = "rbxassetid://77215244922157",
-		Volume = 0.6,
-		IdleVolume = 0.45,
+		Volume = 0.42, -- (0.6, idle 0.45, was "way loud" at idle)
+		IdleVolume = 0.28,
 		IdleSpeed = 0.85,
 		RedlineSpeed = 2.0,
 		Range = 260,
@@ -147,12 +147,24 @@ CarConfig.Sounds = {
 	Skid = { Id = "rbxassetid://74485202397809", Volume = 0.14, Range = 200 },
 }
 
+-- Paint finishes (the PaintFinish mod): the paint's material and how much it reflects the
+-- sky (Future lighting makes a high Reflectance look glossy or chrome).
+CarConfig.Finishes = {
+	Stock = { Material = "SmoothPlastic", Reflectance = 0.04 },
+	Matte = { Material = "Plastic", Reflectance = 0 },
+	Satin = { Material = "SmoothPlastic", Reflectance = 0.1 },
+	Gloss = { Material = "SmoothPlastic", Reflectance = 0.2 },
+	Pearl = { Material = "Glass", Reflectance = 0.28 },
+	Chrome = { Material = "SmoothPlastic", Reflectance = 0.6 },
+}
+
 -- What a player can change on a car (the mod shop will sell these). Defaults are what a
 -- car has before anything is bought.
 CarConfig.Mods = {
 	Paint = { Default = Color3.fromRGB(104, 58, 176) },
 	RimColor = { Default = Color3.fromRGB(200, 202, 208) },
 	Underglow = { Default = nil }, -- a Color3, or nil for none
+	PaintFinish = { Default = "Stock" }, -- a key of CarConfig.Finishes
 	BodyKit = { Default = "Stock" },
 	Rims = { Default = "Stock" },
 	RideHeight = { Default = 0, Min = -0.45, Max = 0.6 }, -- studs, negative is lower
@@ -286,6 +298,8 @@ function CarConfig.Tuned(carId, mods)
 	tune.Paint = get("Paint")
 	tune.RimColor = get("RimColor")
 	tune.Underglow = get("Underglow")
+	tune.PaintFinish = get("PaintFinish")
+	tune.Rims = get("Rims")
 	tune.DriftKit = get("DriftKit")
 	return tune
 end

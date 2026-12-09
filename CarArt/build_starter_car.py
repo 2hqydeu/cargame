@@ -306,6 +306,85 @@ def wheel(center, side):
     return tire, rim, back
 
 
+# --- rim styles (the Rims mod) --------------------------------------------------------
+# Each style replaces Wheel_Rim; the tire and the dark back disc stay. All face +X at the
+# front-right wheel, like the stock rim, so the game places them the same way.
+
+def rim_style(style, center, side=1):
+    m = Mesh()
+    cx, cy, cz = center
+    if style == "FiveSpoke":
+        m.lathe(LIP, 20, center, side, "Rim")
+        m.disc(0.24, 0.35, 0.5, 10, center, side, "Rim")
+        for s in range(5):
+            turn = Matrix.Rotation(2 * math.pi * s / 5, 3, "X")
+            m.box((cx + 0.37 * side, cy - 0.13, cz + 0.16), (cx + 0.46 * side, cy + 0.13, cz + 0.66), "Rim", turn, center)
+    elif style == "Mesh":
+        m.lathe(LIP, 20, center, side, "Rim")
+        m.lathe([(0.3, 0.4), (0.36, 0.4), (0.36, 0.46), (0.3, 0.46)], 16, center, side, "Rim")
+        m.disc(0.16, 0.36, 0.49, 8, center, side, "Rim")
+        for s in range(12):
+            turn = Matrix.Rotation(2 * math.pi * s / 12, 3, "X")
+            m.box((cx + 0.39 * side, cy - 0.035, cz + 0.12), (cx + 0.45 * side, cy + 0.035, cz + 0.66), "Rim", turn, center)
+    elif style == "DeepDish":
+        m.lathe([(0.5, 0.42), (0.77, 0.42), (0.77, 0.5), (0.5, 0.5)], 20, center, side, "Rim")  # the wide lip
+        m.lathe([(0.47, 0.24), (0.52, 0.24), (0.52, 0.46), (0.47, 0.46)], 20, center, side, "Rim")  # the dish wall
+        m.disc(0.16, 0.22, 0.36, 8, center, side, "Rim")
+        for s in range(6):
+            turn = Matrix.Rotation(2 * math.pi * s / 6, 3, "X")
+            m.box((cx + 0.24 * side, cy - 0.06, cz + 0.1), (cx + 0.31 * side, cy + 0.06, cz + 0.5), "Rim", turn, center)
+    elif style == "Turbine":
+        # wide blades twisted like a fan's, with the dark back showing between them (a
+        # solid face with small vanes read as a plain disc)
+        m.lathe(LIP, 20, center, side, "Rim")
+        m.disc(0.2, 0.36, 0.52, 10, center, side, "Rim")
+        for s in range(10):
+            a = 2 * math.pi * s / 10
+            turn = Matrix.Rotation(a, 3, "X") @ Matrix.Rotation(math.radians(38), 3, "Z")
+            m.box((cx + 0.4 * side, cy - 0.11, cz + 0.17), (cx + 0.45 * side, cy + 0.11, cz + 0.64), "Rim", turn, center)
+    return m
+
+
+RIM_STYLES = ["FiveSpoke", "Mesh", "DeepDish", "Turbine"]
+
+
+def build_rims():
+    """The rim styles at the front-right wheel (for export), and a row of them beside the
+    car to look at."""
+    car = bpy.data.collections["Car"]
+    prev = bpy.data.collections["Preview"]
+    rims = []
+    for i, style in enumerate(RIM_STYLES):
+        rims.append(rim_style(style, (WHEEL_X, FRONT_AXLE, WHEEL_RADIUS)).make("Rim_" + style, car))
+        # a whole wheel per style, in a row to the right of the car, for the look render
+        c = (WHEEL_X + 6, -4.5 + i * 3.0, WHEEL_RADIUS)
+        tire, _, back = wheel(c, 1)
+        tire.make("PreviewTire_" + style, prev)
+        back.make("PreviewBack_" + style, prev)
+        rim_style(style, c).make("PreviewRim_" + style, prev)
+    for o in rims:
+        print("rim", o.name, len(o.data.polygons), "faces, center",
+              tuple(round(v, 3) for v in (sum((o.matrix_world @ Vector(b) for b in o.bound_box), Vector()) / 8)),
+              "size", tuple(round(d, 3) for d in o.dimensions))
+    build_rims.parts = rims
+    return rims
+
+
+def export_rims(objects=None):
+    objects = objects or build_rims.parts
+    os.makedirs(OUT, exist_ok=True)
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+    path = os.path.join(OUT, "RimPack.fbx")
+    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"MESH"}, global_scale=0.01, apply_unit_scale=True,
+                             axis_forward="-Z", axis_up="Y", mesh_smooth_type="OFF", use_triangles=True,
+                             bake_space_transform=True, path_mode="STRIP", add_leaf_bones=False)
+    print("wrote", path, os.path.getsize(path))
+    return path
+
+
 # --- build and export -----------------------------------------------------------------
 
 def fresh_scene():
