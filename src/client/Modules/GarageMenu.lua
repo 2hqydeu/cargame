@@ -135,7 +135,7 @@ local function buildShowroom()
 	local fill = Instance.new("PointLight")
 	fill.Range = 34
 	fill.Brightness = 0
-	fill.Shadows = true
+	fill.Shadows = false -- (Roblox only shadows a few lights at once; the car's own need them)
 	fill.Parent = lamp
 	return folder, fill
 end
@@ -428,7 +428,7 @@ function GarageMenu:Step(dt)
 	camera.FieldOfView = FOV
 
 	local night = isNight()
-	self.Fill.Brightness = night and 1.3 or 0
+	self.Fill.Brightness = night and 0.7 or 0 -- (1.3 blew a white car out)
 	if self.Model and self.ModelNight ~= night then
 		self.ModelNight = night
 		for _, l in self.Model:GetDescendants() do

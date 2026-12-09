@@ -259,11 +259,11 @@ CarConfig.DriftKit = {
 		MaxYawAccel = 7,
 		Push = 15,
 		ScrubShare = 0.55,
-		Redirect = 1.4,
-		RedirectMax = 45,
+		Redirect = 0.9,
+		RedirectMax = 28,
 		RedirectFrom = 35,
 		RedirectFull = 75,
-		DeepScrubShare = 0.75,
+		DeepScrubShare = 0.6,
 	},
 }
 

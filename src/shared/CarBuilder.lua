@@ -196,14 +196,18 @@ function CarBuilder.Build(carId, mods)
 	-- flat rectangle"); thick strips that ran through the tires and wheel wells; hidden
 	-- strips with point lights just under the floor, which lit the whole underside white
 	-- ("youve made the entire underside of the car under glow"). The user wants "skinny
-	-- strips, like led strip lights youd put in a bedroom". Only downward lights now.
+	-- strips, like led strip lights youd put in a bedroom".
+	-- The light: a point light just outside and below each strip, with shadows, so the
+	-- car's own body keeps it off the car and it pools on the road (tested at night on
+	-- 2026-12-08: downward surface and spot lights this close to the road lit nothing at
+	-- all, and point lights without shadows lit the whole car white, roof included).
 	if typeof(tune.Underglow) == "Color3" then
 		local c = tune.Underglow
 		local strength = tune.UnderglowStrength or 0.7
 		local strips = Instance.new("Model")
 		strips.Name = "Underglow"
 		strips.Parent = body
-		local function strip(size, pos)
+		local function strip(size, pos, out)
 			local s = Instance.new("Part")
 			dress(s, false)
 			s.Name = "Strip"
@@ -214,20 +218,21 @@ function CarBuilder.Build(carId, mods)
 			s.Transparency = (1 - strength) * 0.5 -- (a dimmer strip glows less)
 			s.Parent = strips
 			weld(chassis, s)
-			local light = Instance.new("SurfaceLight")
-			light.Face = Enum.NormalId.Bottom
+			local at = Instance.new("Attachment")
+			at.Position = out * 0.6 + Vector3.new(0, -0.15, 0)
+			at.Parent = s
+			local light = Instance.new("PointLight")
 			light.Color = c
-			light.Brightness = 2 + 10 * strength
-			light.Range = 4 + 8 * strength
-			light.Angle = 160
-			light.Shadows = false
-			light.Parent = s
+			light.Brightness = 0.8 + 3 * strength -- (past about 4 a white car blew out to glare)
+			light.Range = 6 + 5 * strength
+			light.Shadows = true
+			light.Parent = at
 		end
 		local y = 0.72 -- (just under the body)
-		strip(Vector3.new(0.05, 0.05, 7.6), Vector3.new(-3.45, y, 0))
-		strip(Vector3.new(0.05, 0.05, 7.6), Vector3.new(3.45, y, 0))
-		strip(Vector3.new(5.2, 0.05, 0.05), Vector3.new(0, y, -8.3))
-		strip(Vector3.new(5.2, 0.05, 0.05), Vector3.new(0, y, 8.3))
+		strip(Vector3.new(0.05, 0.05, 7.6), Vector3.new(-3.45, y, 0), Vector3.new(-1, 0, 0))
+		strip(Vector3.new(0.05, 0.05, 7.6), Vector3.new(3.45, y, 0), Vector3.new(1, 0, 0))
+		strip(Vector3.new(5.2, 0.05, 0.05), Vector3.new(0, y, -8.3), Vector3.new(0, 0, -1))
+		strip(Vector3.new(5.2, 0.05, 0.05), Vector3.new(0, y, 8.3), Vector3.new(0, 0, 1))
 	end
 
 	-- the wheels: a hub on a Motor6D at the top of each spring, the tire and rim welded to it
