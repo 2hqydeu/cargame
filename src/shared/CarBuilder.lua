@@ -177,7 +177,8 @@ function CarBuilder.Build(carId, mods)
 	beams.Name = "HeadlightBeams"
 	beams.Transparency = 1
 	beams.Size = Vector3.new(5, 0.3, 0.2)
-	beams.CFrame = CFrame.new(0, 1.93, -8.8) * CFrame.Angles(math.rad(-7), 0, 0)
+	local beamAt = manifest.Beams or { Height = 1.93, Z = -8.8 } -- (the car's own lamps, or the first car's)
+	beams.CFrame = CFrame.new(0, beamAt.Height, beamAt.Z) * CFrame.Angles(math.rad(-7), 0, 0)
 	local beam = Instance.new("SpotLight")
 	beam.Face = Enum.NormalId.Front
 	beam.Color = color(manifest, tune, "Headlight")

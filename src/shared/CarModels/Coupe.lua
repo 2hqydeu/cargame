@@ -5,11 +5,13 @@
 -- History (2026-12-09): the first pass (129337285825865) "looks legit identical to the
 -- already existing car"; the second (88594254014233), curved with flares, became the
 -- starter, but its wheels sat "really set inwards" under "a lot of fender sticking out";
--- this third pack slims the body so stock wheels sit nearly flush (the Wheel Offset mod
--- pushes them out further).
+-- the third (89586260839121) slimmed it so stock wheels sit nearly flush, but it looked
+-- "INSANLY cartoonish and squarish"; this fourth one is rebuilt on the real car's
+-- proportions (a high belt line, shallow glass, a flat hood and upright nose) with shut
+-- lines, seals and real-car lights and trim.
 
 return {
-	MeshAssetId = 89586260839121, -- the body (a Model asset)
+	MeshAssetId = 79609293821744, -- the body (a Model asset)
 	WheelPackId = 132611236173633, -- the starter car's pack, for Wheel_Tire, Wheel_Rim, Wheel_RimBack
 	MeshRotation = { 0, 180, 0 }, -- (the upload comes in turned round)
 
@@ -28,20 +30,22 @@ return {
 	},
 
 	Body = {
-		{ Name = "Coupe_Paint", Color = "Paint", Center = { 0, 2.845, 0.02 }, Size = { 7.945, 4.57, 18.0 } },
-		{ Name = "Coupe_Glass", Color = "Glass", Center = { 0, 3.954, 0.675 }, Size = { 6.476, 2.251, 9.35 }, Reflectance = 0.05 },
-		{ Name = "Coupe_Trim", Color = "Trim", Center = { 0, 2.649, 0.035 }, Size = { 7.856, 4.277, 18.15 } },
-		{ Name = "Coupe_Well", Color = "Well", Center = { 0, 1.607, -0.15 }, Size = { 7.115, 2.026, 13.34 } },
-		{ Name = "Coupe_Chrome", Color = "Chrome", Center = { 0, 1.386, 0.103 }, Size = { 5.7, 1.511, 18.134 }, Reflectance = 0.25 },
-		{ Name = "Coupe_Headlight", Color = "Headlight", Center = { 0, 1.862, -8.876 }, Size = { 5.6, 0.483, 0.204 }, Material = "Neon" },
-		{ Name = "Coupe_Fog", Color = "Fog", Center = { 0, 0.98, -9.0 }, Size = { 4.9, 0.16, 0.08 }, Material = "Neon" },
-		{ Name = "Coupe_Indicator", Color = "Indicator", Center = { 0, 1.773, 0.105 }, Size = { 6.054, 0.995, 18.01 } },
-		{ Name = "Coupe_Taillight", Color = "Taillight", Center = { 0, 2.385, 8.844 }, Size = { 6.211, 0.47, 0.512 }, Role = "Taillight" },
+		{ Name = "Coupe_Paint", Color = "Paint", Center = { 0, 2.91, 0.09 }, Size = { 7.965, 4.82, 17.5 } },
+		{ Name = "Coupe_Glass", Color = "Glass", Center = { 0, 4.337, 1.0 }, Size = { 6.417, 1.886, 8.8 }, Reflectance = 0.05 },
+		{ Name = "Coupe_Trim", Color = "Trim", Center = { 0, 2.753, 0.09 }, Size = { 7.894, 4.606, 17.64 } },
+		{ Name = "Coupe_Well", Color = "Well", Center = { 0, 2.117, 0.336 }, Size = { 7.052, 3.235, 17.427 } },
+		{ Name = "Coupe_Chrome", Color = "Chrome", Center = { 0, 1.723, 0.155 }, Size = { 5.72, 2.406, 17.77 }, Reflectance = 0.25 },
+		{ Name = "Coupe_Headlight", Color = "Headlight", Center = { 0, 2.43, -8.613 }, Size = { 5.472, 0.374, 0.08 }, Material = "Neon" },
+		{ Name = "Coupe_Fog", Color = "Fog", Center = { 0, 0.95, -8.73 }, Size = { 4.46, 0.22, 0.04 }, Material = "Neon" },
+		{ Name = "Coupe_Indicator", Color = "Indicator", Center = { 0, 2.288, 0.007 }, Size = { 6.23, 1.276, 17.539 } },
+		{ Name = "Coupe_Taillight", Color = "Taillight", Center = { 0, 2.96, 8.502 }, Size = { 6.544, 0.572, 0.52 }, Role = "Taillight" },
 	},
 
 	-- Where the underglow's LED strips go (CarBuilder): under the sills between the wheels
-	-- and behind the front lip and the rear diffuser, just under the body.
-	Underglow = { Height = 0.5, SideX = 3.1, SideLength = 7.2, FrontZ = -8.05, RearZ = 8.15, EndWidth = 4.6 },
+	-- and behind the front splitter and the rear diffuser, just under the body.
+	Underglow = { Height = 0.44, SideX = 3.1, SideLength = 7.2, FrontZ = -8.0, RearZ = 8.1, EndWidth = 4.6 },
+	-- Where the headlight beams shine from (CarBuilder): the middle of the lamps.
+	Beams = { Height = 2.42, Z = -8.7 },
 
 	Wheel = {
 		Center = { 2.92, 1.15, -5.4 },
