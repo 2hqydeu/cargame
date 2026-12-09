@@ -2,7 +2,8 @@
 -- leaning toward where the car is actually going (so a drift reads from outside), and
 -- widening with speed. Hold the right mouse button to look round (drag down to look
 -- down on the car, as Roblox's own camera does); let go and it stays put for a moment,
--- then eases back behind the car. The wheel zooms. A gamepad looks round with the
+-- then eases back behind the car (only once the car moves: stopped, it stays put). The
+-- wheel zooms. A gamepad looks round with the
 -- right stick.
 
 local Players = game:GetService("Players")
@@ -74,7 +75,11 @@ local function step(dt)
 		orbitPitch = math.clamp(orbitPitch - stick.Y * dt * 1.8, PITCH_MIN, PITCH_MAX)
 		lastLook = now
 	end
-	if not looking and now - lastLook > HOLD then
+	-- Stopped, it stays where you left it; once the car moves it eases back behind
+	-- (the user: when not driving "the camera doesn't auto correct itself, instead it
+	-- stays, and once the player begins driving it returns to normal").
+	local moving = flatVel.Magnitude > 4
+	if not looking and moving and now - lastLook > HOLD then
 		local settle = 1 - math.exp(-dt * SETTLE)
 		orbitYaw += angleTo(orbitYaw, 0) * settle
 		orbitPitch += (0 - orbitPitch) * settle
@@ -137,7 +142,7 @@ function ChaseCam.Start(model, centerOffset)
 	focusY = nil
 	RunService:BindToRenderStep(BIND, Enum.RenderPriority.Camera.Value + 1, step)
 	table.insert(connections, UserInputService.InputBegan:Connect(function(input, processed)
-		if input.UserInputType == Enum.UserInputType.MouseButton2 and not processed then
+		if input.UserInputType == Enum.UserInputType.MouseButton2 and not processed and not CarState.MenuOpen then
 			looking = true
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
 		end

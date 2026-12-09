@@ -25,6 +25,8 @@ local function color(manifest, tune, key)
 		return tune.Paint
 	elseif key == "Rim" then
 		return tune.RimColor
+	elseif key == "Headlight" and typeof(tune.HeadlightColor) == "Color3" then
+		return tune.HeadlightColor
 	end
 	local c = manifest.Colors[key] or { 255, 0, 255 }
 	return Color3.fromRGB(c[1], c[2], c[3])
@@ -70,8 +72,10 @@ local function piece(source, info, manifest, tune, cframe, scale)
 	part.Color = color(manifest, tune, info.Color)
 	part.Material = Enum.Material[info.Material or "SmoothPlastic"]
 	part.Reflectance = info.Reflectance or 0
-	if info.Color == "Paint" then -- (the paint's finish: matte to chrome)
-		local finish = CarConfig.Finishes[tune.PaintFinish] or CarConfig.Finishes.Stock
+	-- the paint's and the rims' finish: matte to chrome
+	local finishName = info.Color == "Paint" and tune.PaintFinish or info.Color == "Rim" and tune.RimFinish
+	if finishName then
+		local finish = CarConfig.Finishes[finishName] or CarConfig.Finishes.Stock
 		part.Material = Enum.Material[finish.Material]
 		part.Reflectance = finish.Reflectance
 	end
@@ -164,10 +168,30 @@ function CarBuilder.Build(carId, mods)
 		end
 	end
 
-	-- underglow (a mod): a strip of light under the car
-	-- Underglow (a mod): thin LED strips tucked under the sills and bumpers, and the light
-	-- they throw on the road. (The first was one flat glowing slab under the car: "it
-	-- legit just looks like a flat rectangle".)
+	-- Headlight beams: off until CarVisuals turns them on (at night, while someone drives),
+	-- in the headlights' color (a mod), tipped a little down at the road.
+	local beams = Instance.new("Part")
+	dress(beams, false)
+	beams.Name = "HeadlightBeams"
+	beams.Transparency = 1
+	beams.Size = Vector3.new(5, 0.3, 0.2)
+	beams.CFrame = CFrame.new(0, 1.93, -8.8) * CFrame.Angles(math.rad(-7), 0, 0)
+	local beam = Instance.new("SpotLight")
+	beam.Face = Enum.NormalId.Front
+	beam.Color = color(manifest, tune, "Headlight")
+	beam.Brightness = 4
+	beam.Range = 60
+	beam.Angle = 75
+	beam.Shadows = true
+	beam.Enabled = false
+	beam.Parent = beams
+	beams.Parent = body
+	weld(chassis, beams)
+
+	-- Underglow (a mod): thin LED strips hidden under the car, and the light they throw on
+	-- the road. (The first was one flat glowing slab: "looks like a flat rectangle"; the
+	-- second's strips were thick and ran under the sills, through the tires and wheel
+	-- wells. These sit inboard of the wheels, between the axles and behind the bumpers.)
 	if typeof(tune.Underglow) == "Color3" then
 		local c = tune.Underglow
 		local strips = Instance.new("Model")
@@ -185,11 +209,12 @@ function CarBuilder.Build(carId, mods)
 			weld(chassis, s)
 			return s
 		end
-		strip(Vector3.new(0.14, 0.12, 12.4), Vector3.new(-3.05, 0.68, 0))
-		strip(Vector3.new(0.14, 0.12, 12.4), Vector3.new(3.05, 0.68, 0))
-		strip(Vector3.new(5.4, 0.12, 0.14), Vector3.new(0, 0.68, -7.3))
-		strip(Vector3.new(5.4, 0.12, 0.14), Vector3.new(0, 0.68, 7.0))
-		local emitter = strip(Vector3.new(5.6, 0.1, 13), Vector3.new(0, 0.7, 0))
+		local y = 0.77 -- (just under the body's floor)
+		strip(Vector3.new(0.06, 0.06, 7.4), Vector3.new(-2.0, y, 0))
+		strip(Vector3.new(0.06, 0.06, 7.4), Vector3.new(2.0, y, 0))
+		strip(Vector3.new(3.6, 0.06, 0.06), Vector3.new(0, y, -7.3))
+		strip(Vector3.new(3.6, 0.06, 0.06), Vector3.new(0, y, 7.2))
+		local emitter = strip(Vector3.new(4, 0.05, 12), Vector3.new(0, y + 0.02, 0))
 		emitter.Name = "Light"
 		emitter.Transparency = 1
 		local light = Instance.new("SurfaceLight")

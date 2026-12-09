@@ -24,9 +24,11 @@ function Garage.State(player)
 	end
 	local carId = data.Selected
 	local car = carRecord(data, carId)
-	local state = { CarId = carId, Cash = data.Cash, Owned = {}, Fitted = {} }
+	-- (Values: the fitted values themselves, so a custom color shows as it is)
+	local state = { CarId = carId, Cash = data.Cash, Owned = {}, Fitted = {}, Values = {} }
 	for _, c in ModShop.Categories do
 		state.Fitted[c.Id] = ModShop.Current(c.Id, car.Mods[c.Id]).Name
+		state.Values[c.Id] = car.Mods[c.Id]
 		for _, o in c.Options do
 			if o.Price == 0 or car.Owned[ModShop.Key(c.Id, o.Name)] then
 				state.Owned[ModShop.Key(c.Id, o.Name)] = true
@@ -36,12 +38,17 @@ function Garage.State(player)
 	return state
 end
 
--- Buys an option if it isn't owned yet, then fits it. Returns ok, message.
-function Garage.Fit(player, categoryId, name)
+-- Buys an option if it isn't owned yet, then fits it. A Custom color option takes the
+-- color picked (value: { r, g, b }). Returns ok, message.
+function Garage.Fit(player, categoryId, name, value)
 	local data = Progress.Get(player)
 	local option = ModShop.Option(categoryId, name)
 	if not (data and option) then
 		return false, "Not for sale"
+	end
+	local color = option.Custom and ModShop.CleanColor(value)
+	if option.Custom and not color then
+		return false, "Pick a color"
 	end
 	local car = carRecord(data, data.Selected)
 	local key = ModShop.Key(categoryId, name)
@@ -52,7 +59,7 @@ function Garage.Fit(player, categoryId, name)
 		Progress.AddCash(player, -option.Price)
 		car.Owned[key] = true
 	end
-	car.Mods[categoryId] = option.Value
+	car.Mods[categoryId] = color or option.Value
 	return true, option.Price > 0 and "Fitted" or "Back to stock"
 end
 

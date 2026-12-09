@@ -147,7 +147,7 @@ CarConfig.Sounds = {
 	Skid = { Id = "rbxassetid://74485202397809", Volume = 0.14, Range = 200 },
 }
 
--- Paint finishes (the PaintFinish mod): the paint's material and how much it reflects the
+-- Finishes (the PaintFinish and RimFinish mods): the material and how much it reflects the
 -- sky (Future lighting makes a high Reflectance look glossy or chrome).
 CarConfig.Finishes = {
 	Stock = { Material = "SmoothPlastic", Reflectance = 0.04 },
@@ -165,6 +165,8 @@ CarConfig.Mods = {
 	RimColor = { Default = Color3.fromRGB(200, 202, 208) },
 	Underglow = { Default = nil }, -- a Color3, or nil for none
 	PaintFinish = { Default = "Stock" }, -- a key of CarConfig.Finishes
+	RimFinish = { Default = "Stock" }, -- a key of CarConfig.Finishes
+	HeadlightColor = { Default = nil }, -- a Color3, or nil for the car's own
 	BodyKit = { Default = "Stock" },
 	Rims = { Default = "Stock" },
 	RideHeight = { Default = 0, Min = -0.45, Max = 0.6 }, -- studs, negative is lower
@@ -299,6 +301,8 @@ function CarConfig.Tuned(carId, mods)
 	tune.RimColor = get("RimColor")
 	tune.Underglow = get("Underglow")
 	tune.PaintFinish = get("PaintFinish")
+	tune.RimFinish = get("RimFinish")
+	tune.HeadlightColor = get("HeadlightColor")
 	tune.Rims = get("Rims")
 	tune.DriftKit = get("DriftKit")
 	return tune

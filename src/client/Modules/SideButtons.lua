@@ -70,8 +70,20 @@ function SideButtons.Build(parent, onCars, onGarage, onSettings)
 
 	if RunService:IsStudio() then
 		local drift = UI.button({ LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 40), TextSize = 13, Text = "DRIFT: OFF", Parent = column })
+		-- day or night, flipped on the server (DayNight); the clock carries on from there
+		local time = UI.button({ LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 40), TextSize = 13, Text = "TIME: DAY", Parent = column })
+		time.MouseButton1Click:Connect(function()
+			remotes.StudioTime:FireServer()
+		end)
+		local Lighting = game:GetService("Lighting")
+		local function showTime()
+			local t = Lighting.ClockTime
+			time.Text = (t < 6.3 or t > 17.7) and "TIME: NIGHT" or "TIME: DAY"
+		end
+		Lighting:GetPropertyChangedSignal("ClockTime"):Connect(showTime)
+		showTime()
 		UI.label({
-			LayoutOrder = 5,
+			LayoutOrder = 6,
 			Size = UDim2.new(1, 0, 0, 14),
 			TextSize = 11,
 			TextColor3 = UI.Colors.Dim,

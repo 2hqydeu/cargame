@@ -154,6 +154,7 @@ refreshHint()
 UserInputService.LastInputTypeChanged:Connect(refreshHint)
 
 local driving = nil
+local garageShown = false
 local function showCar(physics)
 	speedo:SetCar(physics.Tune, Settings.Units)
 end
@@ -184,10 +185,14 @@ end)
 
 RunService.RenderStepped:Connect(function(dt)
 	local physics = CarState.Driving and CarState.Physics or nil
-	if physics ~= driving then
+	-- (the garage shows your car in the world: the driving HUD and the side buttons hide)
+	local inGarage = garageMenu:IsOpen()
+	if physics ~= driving or inGarage ~= garageShown then
 		driving = physics
-		speedo:SetVisible(physics ~= nil)
-		keys:SetVisible(physics ~= nil)
+		garageShown = inGarage
+		speedo:SetVisible(physics ~= nil and not inGarage)
+		keys:SetVisible(physics ~= nil and not inGarage)
+		sideButtons.Root.Visible = not inGarage
 		if physics then
 			showCar(physics)
 		end
@@ -202,7 +207,7 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 	end
-	hint.Visible = CarState.Near == true and not CarState.Driving
+	hint.Visible = CarState.Near == true and not CarState.Driving and not inGarage
 	local open = spawnMenu:IsOpen() or garageMenu:IsOpen() or settingsMenu:IsOpen()
 	if CarState.MenuOpen and not open then -- (closed by its X or SPAWN)
 		GuiService.SelectedObject = nil

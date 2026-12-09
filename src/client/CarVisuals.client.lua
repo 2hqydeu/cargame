@@ -2,13 +2,15 @@
 -- of its spring (CarBuilder); its Transform drops the wheel down the spring, steers it,
 -- tilts it by the car's camber and spins it with the road. Your own car uses
 -- CarPhysics' numbers; other cars cast their own rays and read what their drivers share
--- (the car's Steer, Brake, Rpm and Throttle attributes). Brake lights and the engine
--- only run while someone drives the car (its Driven attribute).
+-- (the car's Steer, Brake, Rpm and Throttle attributes). Brake lights, night lights
+-- (headlight beams, dim taillights), tire marks and the engine only run while someone
+-- drives the car (its Driven attribute).
 --
 -- Sounds (CarConfig.Sounds): the engine loop's pitch follows the revs and its volume the
 -- throttle; the tire skid follows how fast the car slides sideways (and wheelspin or a
 -- locked handbrake on your own car).
 
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -63,7 +65,7 @@ local function add(model)
 	if not chassis then
 		return
 	end
-	local d = { Model = model, Chassis = chassis, Wheels = {}, Lights = {}, Steer = 0, Braking = false, Engine = 0, Skid = 0 }
+	local d = { Model = model, Chassis = chassis, Wheels = {}, Lights = {}, Beams = {}, Steer = 0, Braking = 0, Engine = 0, Skid = 0 }
 	for _, name in { "FL", "FR", "RL", "RR" } do
 		local hub = model:WaitForChild("Wheel" .. name, 10)
 		local motor = hub and hub:WaitForChild("Spring", 10)
@@ -82,6 +84,9 @@ local function add(model)
 		for _, p in body:GetDescendants() do
 			if p:IsA("BasePart") and p:GetAttribute("Role") == "Taillight" then
 				table.insert(d.Lights, { Part = p, Color = p.Color })
+			end
+			if p:IsA("SpotLight") and p.Parent.Name == "HeadlightBeams" then
+				table.insert(d.Beams, p)
 			end
 		end
 	end
@@ -134,14 +139,66 @@ local function remove(model)
 	end
 end
 
-local function setBrakeLights(d, on)
-	if d.Braking == on then
-		return
+local function isNight()
+	local t = Lighting.ClockTime
+	return t < 6.3 or t > 17.7
+end
+
+-- The lights: braking lights the taillights bright red; at night, while someone drives,
+-- the taillights glow dim red and the headlights throw beams down the road.
+local function setLights(d, braking, night)
+	local level = braking and 2 or night and 1 or 0
+	if d.Braking ~= level then
+		d.Braking = level
+		for _, l in d.Lights do
+			l.Part.Material = level > 0 and Enum.Material.Neon or Enum.Material.SmoothPlastic
+			l.Part.Color = level == 2 and Color3.fromRGB(255, 40, 40) or level == 1 and Color3.fromRGB(120, 14, 18) or l.Color
+		end
 	end
-	d.Braking = on
-	for _, l in d.Lights do
-		l.Part.Material = on and Enum.Material.Neon or Enum.Material.SmoothPlastic
-		l.Part.Color = on and Color3.fromRGB(255, 40, 40) or l.Color
+	if d.BeamsOn ~= night then
+		d.BeamsOn = night
+		for _, b in d.Beams do
+			b.Enabled = night
+		end
+	end
+end
+
+-- Tire marks: dark strips laid on the road behind a sliding tire, from a pool that
+-- recycles the oldest (they fade out in steps as they near the end of the pool).
+local MARK_POOL = 700
+local MARK_STEP = 1.1 -- studs of road per strip
+local MARK_BASE = 0.35 -- a new strip's transparency
+local MARK_FADE = { [560] = 0.55, [595] = 0.7, [630] = 0.82, [665] = 0.92 } -- age in strips -> transparency
+local marksFolder = Instance.new("Folder")
+marksFolder.Name = "TireMarks"
+marksFolder.Parent = workspace
+local marks, markHead = {}, 0
+
+local function layMark(from, to, up, width)
+	markHead = markHead % MARK_POOL + 1
+	local p = marks[markHead]
+	if not p then
+		p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Material = Enum.Material.SmoothPlastic
+		p.Color = Color3.fromRGB(24, 24, 26)
+		p.Parent = marksFolder
+		marks[markHead] = p
+	end
+	local along = to - from
+	local mid = (from + to) / 2 + up * 0.04
+	p.Size = Vector3.new(width, 0.05, along.Magnitude + 0.12)
+	p.CFrame = CFrame.lookAt(mid, mid + along, up)
+	p.Transparency = MARK_BASE
+	for age, t in MARK_FADE do
+		local older = marks[(markHead - age - 1) % MARK_POOL + 1]
+		if older then
+			older.Transparency = t
+		end
 	end
 end
 
@@ -185,6 +242,7 @@ local function sounds(d, dt, mine, driven)
 	local v = chassis.AssemblyLinearVelocity
 	local slide = math.abs(v:Dot(chassis.CFrame.RightVector))
 	local amount = math.clamp((slide - 5) / 16, 0, 1)
+	local sliding = driven and amount or 0 -- (the slide alone: the front tires mark only on this)
 	if mine then
 		if mine.Grounded == 0 then
 			amount = 0
@@ -209,6 +267,7 @@ local function sounds(d, dt, mine, driven)
 	for _, smoke in d.Smoke do
 		smoke.Rate = rate
 	end
+	return amount, sliding
 end
 
 local function update(d, dt)
@@ -224,14 +283,15 @@ local function update(d, dt)
 	local radius = tune.Wheels.Radius
 	local travel = tune.Suspension.Travel
 	local steer
+	local night = isNight()
 	if mine then
 		steer = mine.SteerAngle
-		setBrakeLights(d, driven and (mine.Braking or mine.Handbrake))
+		setLights(d, driven and (mine.Braking or mine.Handbrake), driven and night)
 	else
 		local want = driven and d.Model:GetAttribute("Steer") or 0
 		d.Steer += (want - d.Steer) * math.min(1, dt * 12)
 		steer = d.Steer
-		setBrakeLights(d, driven and d.Model:GetAttribute("Brake") == true)
+		setLights(d, driven and d.Model:GetAttribute("Brake") == true, driven and night)
 	end
 	local camber = math.rad(tune.Camber or 0)
 	for i, w in d.Wheels do
@@ -252,7 +312,24 @@ local function update(d, dt)
 		local turn = w.Front and CFrame.Angles(0, -steer, 0) or CFrame.identity
 		w.Motor.Transform = CFrame.new(0, -w.Len, 0) * turn * CFrame.Angles(0, 0, -w.Side * camber) * CFrame.Angles(w.Spin, 0, 0)
 	end
-	sounds(d, dt, mine, driven)
+	local amount, sliding = sounds(d, dt, mine, driven)
+
+	-- tire marks: the rear tires mark when the car slides, spins its wheels or locks the
+	-- handbrake; the fronts only in a hard slide
+	local width = 0.85 * radius / 1.15
+	for _, w in d.Wheels do
+		local contact = cf:PointToWorldSpace(w.Mount) - up * (w.Len + radius)
+		local grounded = w.Len < travel - 0.05
+		local marking = grounded and (w.Front and sliding > 0.55 or not w.Front and amount > 0.3)
+		if not marking or (w.Mark and (contact - w.Mark).Magnitude > 6) then
+			w.Mark = marking and contact or nil -- (stopped marking, or jumped: start afresh)
+		elseif not w.Mark then
+			w.Mark = contact
+		elseif (contact - w.Mark).Magnitude >= MARK_STEP then
+			layMark(w.Mark, contact, up, width)
+			w.Mark = contact
+		end
+	end
 end
 
 carsFolder.ChildAdded:Connect(function(model)

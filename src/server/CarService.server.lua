@@ -333,13 +333,13 @@ end)
 -- The garage: "State" (what's owned and fitted) or "Fit" (buy if need be, then fit; the
 -- car is rebuilt where it stands with its new parts). Returns the new state and a message.
 local lastFit = {}
-remotes.Garage.OnServerInvoke = function(player, action, categoryId, name)
+remotes.Garage.OnServerInvoke = function(player, action, categoryId, name, value)
 	if action == "Fit" and type(categoryId) == "string" and type(name) == "string" then
 		if os.clock() - (lastFit[player] or 0) < 0.3 then
 			return Garage.State(player), "Slow down"
 		end
 		lastFit[player] = os.clock()
-		local ok, message = Garage.Fit(player, categoryId, name)
+		local ok, message = Garage.Fit(player, categoryId, name, value)
 		if ok and cars[player] then
 			pcall(spawnCar, player, nil, true)
 		end

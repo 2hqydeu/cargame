@@ -4,14 +4,20 @@
 -- back to one costs nothing.
 --
 -- Colors are { r, g, b }. Kind says how the garage shows the options: Color (swatches)
--- or Choice (named buttons).
+-- or Choice (named buttons). A Color category's Custom option is the color picker:
+-- bought once (per car), then any color is free; its value is the color picked.
+--
+-- The garage's tabs (Tabs) each show one or more categories as sections under their
+-- Label (paint and its finish share a tab, so do the rims' color and finish).
 
 local ModShop = {}
+
+local CUSTOM_PRICE = 1000
 
 ModShop.Categories = {
 	{
 		Id = "Paint",
-		Label = "PAINT",
+		Label = "COLOR",
 		Kind = "Color",
 		Options = {
 			{ Name = "Violet", Value = { 104, 58, 176 }, Price = 0 },
@@ -39,6 +45,7 @@ ModShop.Categories = {
 			{ Name = "Graphite", Value = { 60, 62, 68 }, Price = 600 },
 			{ Name = "Midnight", Value = { 22, 24, 30 }, Price = 800 },
 			{ Name = "Gold", Value = { 206, 160, 64 }, Price = 1200 },
+			{ Name = "Custom", Custom = true, Price = CUSTOM_PRICE },
 		},
 	},
 	{
@@ -56,7 +63,7 @@ ModShop.Categories = {
 	},
 	{
 		Id = "Rims",
-		Label = "RIM STYLE",
+		Label = "STYLE",
 		Kind = "Choice",
 		Options = {
 			{ Name = "Stock", Value = "Stock", Price = 0 },
@@ -68,7 +75,7 @@ ModShop.Categories = {
 	},
 	{
 		Id = "RimColor",
-		Label = "RIM COLOR",
+		Label = "COLOR",
 		Kind = "Color",
 		Options = {
 			{ Name = "Silver", Value = { 200, 202, 208 }, Price = 0 },
@@ -81,6 +88,20 @@ ModShop.Categories = {
 			{ Name = "Blue", Value = { 50, 110, 220 }, Price = 500 },
 			{ Name = "Lime", Value = { 140, 220, 60 }, Price = 500 },
 			{ Name = "Pink", Value = { 232, 98, 168 }, Price = 500 },
+			{ Name = "Custom", Custom = true, Price = CUSTOM_PRICE },
+		},
+	},
+	{
+		Id = "RimFinish",
+		Label = "FINISH",
+		Kind = "Choice",
+		Options = {
+			{ Name = "Stock", Value = "Stock", Price = 0 },
+			{ Name = "Matte", Value = "Matte", Price = 400 },
+			{ Name = "Satin", Value = "Satin", Price = 400 },
+			{ Name = "Gloss", Value = "Gloss", Price = 600 },
+			{ Name = "Pearl", Value = "Pearl", Price = 800 },
+			{ Name = "Chrome", Value = "Chrome", Price = 2000 },
 		},
 	},
 	{
@@ -95,6 +116,23 @@ ModShop.Categories = {
 			{ Name = "Pink", Value = { 255, 80, 200 }, Price = 1500 },
 			{ Name = "Red", Value = { 255, 50, 50 }, Price = 1500 },
 			{ Name = "Green", Value = { 60, 255, 120 }, Price = 1500 },
+			{ Name = "Custom", Custom = true, Price = CUSTOM_PRICE },
+		},
+	},
+	{
+		Id = "HeadlightColor",
+		Label = "HEADLIGHTS",
+		Kind = "Color",
+		Options = {
+			{ Name = "Stock", Value = false, Price = 0 },
+			{ Name = "Warm", Value = { 255, 210, 140 }, Price = 600 },
+			{ Name = "Ice", Value = { 170, 220, 255 }, Price = 600 },
+			{ Name = "Blue", Value = { 90, 140, 255 }, Price = 800 },
+			{ Name = "Yellow", Value = { 255, 220, 70 }, Price = 600 },
+			{ Name = "Green", Value = { 110, 255, 150 }, Price = 800 },
+			{ Name = "Pink", Value = { 255, 120, 210 }, Price = 800 },
+			{ Name = "Red", Value = { 255, 70, 70 }, Price = 800 },
+			{ Name = "Custom", Custom = true, Price = CUSTOM_PRICE },
 		},
 	},
 	{
@@ -140,6 +178,19 @@ ModShop.Categories = {
 	},
 }
 
+-- The garage's tabs, in order, and the categories each shows.
+ModShop.Tabs = {
+	{ Label = "PAINT", Sections = { "Paint", "PaintFinish" } },
+	{ Label = "RIM STYLE", Sections = { "Rims" } },
+	{ Label = "RIM COLOR", Sections = { "RimColor", "RimFinish" } },
+	{ Label = "UNDERGLOW", Sections = { "Underglow" } },
+	{ Label = "HEADLIGHTS", Sections = { "HeadlightColor" } },
+	{ Label = "RIDE HEIGHT", Sections = { "RideHeight" } },
+	{ Label = "CAMBER", Sections = { "Camber" } },
+	{ Label = "WHEEL SIZE", Sections = { "WheelSize" } },
+	{ Label = "DRIFT KIT", Sections = { "DriftKit" } },
+}
+
 ModShop.ById = {}
 for _, c in ModShop.Categories do
 	ModShop.ById[c.Id] = c
@@ -172,17 +223,42 @@ local function same(a, b)
 	end
 	return a == b
 end
+ModShop.Same = same
 
--- Which option a mod value is (the stock one when there's no value yet).
+-- A color from the picker, as it's saved: { r, g, b } whole numbers 0-255, or nil if
+-- it isn't one.
+function ModShop.CleanColor(value)
+	if type(value) ~= "table" then
+		return nil
+	end
+	local out = {}
+	for i = 1, 3 do
+		local n = value[i]
+		if type(n) ~= "number" or n ~= n then
+			return nil
+		end
+		out[i] = math.clamp(math.round(n), 0, 255)
+	end
+	return out
+end
+
+-- Which option a mod value is (the stock one when there's no value yet). A color that
+-- isn't one of the presets is the Custom option's.
 function ModShop.Current(categoryId, value)
 	local c = ModShop.ById[categoryId]
 	if value == nil then
 		return c.Options[1]
 	end
+	local custom
 	for _, o in c.Options do
-		if same(value, o.Value) then
+		if o.Custom then
+			custom = o
+		elseif same(value, o.Value) then
 			return o
 		end
+	end
+	if custom and (type(value) == "table" or typeof(value) == "Color3") then
+		return custom
 	end
 	return c.Options[1]
 end
