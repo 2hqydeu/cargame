@@ -120,20 +120,20 @@ def keyed(keys, y):
 # rocker half-width, waist half-width (the flares swell it at the axles), crease and
 # shoulder half-widths.
 KEYS = [
-    (8.98, 0.84, 1.00, 1.20, 1.30, 1.32, 2.60, 2.90, 2.94, 2.88),  # bumper nose
-    (8.88, 0.60, 1.00, 1.45, 1.55, 1.58, 2.98, 3.16, 3.20, 3.14),  # bumper face
-    (8.70, 0.56, 1.06, 2.04, 2.12, 2.16, 3.16, 3.33, 3.38, 3.33),  # top of the headlight band
-    (8.40, 0.56, 1.16, 2.24, 2.34, 2.40, 3.25, 3.47, 3.51, 3.44),
-    (7.50, 0.58, 1.30, 2.38, 2.52, 2.62, 3.30, 3.62, 3.60, 3.49),
-    (5.40, 0.62, 1.42, 2.48, 2.70, 2.86, 3.32, 3.76, 3.65, 3.50),  # front axle: the flare
-    (3.60, 0.62, 1.50, 2.55, 2.86, 2.98, 3.30, 3.56, 3.62, 3.48),
-    (0.00, 0.62, 1.50, 2.60, 2.98, 3.06, 3.28, 3.52, 3.62, 3.48),
-    (-3.20, 0.62, 1.52, 2.65, 3.05, 3.12, 3.30, 3.57, 3.63, 3.50),
-    (-5.10, 0.64, 1.55, 2.70, 3.10, 3.18, 3.32, 3.78, 3.67, 3.52),  # rear axle: the flare
-    (-7.20, 0.66, 1.60, 2.74, 3.14, 3.22, 3.30, 3.60, 3.62, 3.48),
-    (-8.40, 0.70, 1.62, 2.75, 3.13, 3.22, 3.22, 3.45, 3.50, 3.36),
-    (-8.85, 0.74, 1.60, 2.70, 3.00, 3.10, 3.05, 3.25, 3.30, 3.18),
-    (-9.02, 0.86, 1.50, 2.55, 2.76, 2.80, 2.82, 3.00, 3.05, 2.95),  # tail face
+    (8.98, 0.84, 1.00, 1.20, 1.30, 1.32, 2.60, 2.86, 2.90, 2.84),  # bumper nose
+    (8.88, 0.60, 1.00, 1.45, 1.55, 1.58, 2.94, 3.10, 3.14, 3.08),  # bumper face
+    (8.70, 0.56, 1.06, 2.04, 2.12, 2.16, 3.10, 3.26, 3.30, 3.25),  # top of the headlight band
+    (8.40, 0.56, 1.16, 2.24, 2.34, 2.40, 3.18, 3.38, 3.42, 3.36),
+    (7.50, 0.58, 1.30, 2.38, 2.52, 2.62, 3.22, 3.48, 3.50, 3.40),
+    (5.40, 0.62, 1.42, 2.48, 2.70, 2.86, 3.24, 3.56, 3.54, 3.40),  # front axle: a slight flare
+    (3.60, 0.62, 1.50, 2.55, 2.86, 2.98, 3.22, 3.44, 3.50, 3.38),
+    (0.00, 0.62, 1.50, 2.60, 2.98, 3.06, 3.20, 3.42, 3.50, 3.38),
+    (-3.20, 0.62, 1.52, 2.65, 3.05, 3.12, 3.22, 3.45, 3.51, 3.40),
+    (-5.10, 0.64, 1.55, 2.70, 3.10, 3.18, 3.24, 3.58, 3.55, 3.42),  # rear axle: a slight flare
+    (-7.20, 0.66, 1.60, 2.74, 3.14, 3.22, 3.22, 3.48, 3.50, 3.38),
+    (-8.40, 0.70, 1.62, 2.75, 3.13, 3.22, 3.14, 3.36, 3.40, 3.28),
+    (-8.85, 0.74, 1.60, 2.70, 3.00, 3.10, 2.98, 3.18, 3.22, 3.10),
+    (-9.02, 0.86, 1.50, 2.55, 2.76, 2.80, 2.76, 2.94, 2.98, 2.88),  # tail face
 ]
 FIELDS = ["zb", "zw", "zc", "zs", "zd", "wl", "ww", "wc", "ws"]
 
@@ -187,7 +187,7 @@ def lower_body(m):
 # --- the glasshouse --------------------------------------------------------------------
 WS_FOOT, ROOF_FRONT, ROOF_BACK, REAR_FOOT = 4.0, 1.1, -2.35, -5.35
 ROOF = 5.02
-TOP_HALF = 2.42
+TOP_HALF = 2.36
 
 
 def belt_z(y):
@@ -195,7 +195,7 @@ def belt_z(y):
 
 
 def belt_half(y):
-    return keyed([(WS_FOOT, 3.18), (2.8, 3.32), (-3.0, 3.34), (REAR_FOOT, 3.24)], y)
+    return keyed([(WS_FOOT, 3.1), (2.8, 3.22), (-3.0, 3.24), (REAR_FOOT, 3.16)], y)
 
 
 def top_z(y):
@@ -360,9 +360,9 @@ def front_end(m):
     def on_band(x, s, out=0.02):
         return foot + Vector((x, 0, 0)) + up * s + normal * out
 
-    rounded_box(m, on_band(0, along * 0.5, 0.0), (6.5, along * 0.95, 0.12), "Trim", 0.03, lean)
+    rounded_box(m, on_band(0, along * 0.5, 0.0), (6.3, along * 0.95, 0.12), "Trim", 0.03, lean)
     for side in (-1, 1):
-        for cx, r in ((2.62, 0.25), (1.86, 0.23)):
+        for cx, r in ((2.55, 0.25), (1.82, 0.23)):
             c = on_band(side * cx, along * 0.5, 0.04)
             lamp(m, c, normal, r + 0.05, 0.05, "Chrome")
             lamp(m, c + normal * 0.02, normal, r, 0.06, "Headlight")
@@ -373,21 +373,21 @@ def front_end(m):
     for side in (-1, 1):
         rounded_box(m, (side * 2.2, 8.97, 0.98), (0.62, 0.1, 0.24), "Trim", 0.04)
         rounded_box(m, (side * 2.2, 9.0, 0.98), (0.5, 0.08, 0.16), "Fog", 0.04)
-        rounded_box(m, (side * 2.88, 8.76, 1.34), (0.42, 0.14, 0.13), "Indicator", 0.03, Matrix.Rotation(math.radians(-25 * side), 3, "Z"))
+        rounded_box(m, (side * 2.82, 8.76, 1.34), (0.42, 0.14, 0.13), "Indicator", 0.03, Matrix.Rotation(math.radians(-25 * side), 3, "Z"))
     rounded_box(m, (0, 8.97, 1.36), (5.0, 0.08, 0.09), "Trim", 0.03)
     rounded_box(m, (0, 8.62, 0.58), (6.0, 0.8, 0.14), "Trim", 0.05)
 
 
 def sides(m):
     for side in (-1, 1):
-        rounded_box(m, (side * 3.33, -0.1, 0.72), (0.22, 7.0, 0.28), "Trim", 0.06)  # side skirt
-        rounded_box(m, (side * 3.565, 0.4, 1.56), (0.07, 6.2, 0.1), "Trim", 0.03)  # rubbing strip
-        rounded_box(m, (side * 3.6, -0.45, 2.64), (0.08, 0.5, 0.1), "Trim", 0.03)  # door handle
+        rounded_box(m, (side * 3.2, -0.1, 0.72), (0.22, 7.0, 0.28), "Trim", 0.06)  # side skirt
+        rounded_box(m, (side * 3.475, 0.4, 1.56), (0.07, 6.2, 0.1), "Trim", 0.03)  # rubbing strip
+        rounded_box(m, (side * 3.5, -0.45, 2.64), (0.08, 0.5, 0.1), "Trim", 0.03)  # door handle
         y0 = 3.45  # mirror: a stalk from the door and a rounded head
-        rounded_box(m, (side * 3.42, y0, 3.08), (0.32, 0.24, 0.14), "Paint", 0.05)
+        rounded_box(m, (side * 3.3, y0, 3.08), (0.32, 0.24, 0.14), "Paint", 0.05)
         twist = Matrix.Rotation(math.radians(8 * side), 3, "Z")
-        rounded_box(m, (side * 3.78, y0 - 0.02, 3.28), (0.62, 0.32, 0.4), "Paint", 0.12, twist)
-        rounded_box(m, (side * 3.8, y0 - 0.19, 3.28), (0.5, 0.04, 0.3), "Trim", 0.04, twist)
+        rounded_box(m, (side * 3.66, y0 - 0.02, 3.28), (0.62, 0.32, 0.4), "Paint", 0.12, twist)
+        rounded_box(m, (side * 3.68, y0 - 0.19, 3.28), (0.5, 0.04, 0.3), "Trim", 0.04, twist)
 
 
 def rear_end(m):
@@ -395,7 +395,7 @@ def rear_end(m):
     for side in (-1, 1):
         rounded_box(m, (side * 1.8, y - 0.03, 2.38), (2.2, 0.1, 0.46), "Taillight", 0.04)
         rounded_box(m, (side * 1.8, y - 0.05, 2.22), (2.1, 0.08, 0.1), "Indicator", 0.03)
-        rounded_box(m, (side * 3.02, -8.82, 2.4), (0.14, 0.5, 0.44), "Taillight", 0.04, Matrix.Rotation(math.radians(30 * side), 3, "Z"))
+        rounded_box(m, (side * 2.94, -8.82, 2.4), (0.14, 0.5, 0.44), "Taillight", 0.04, Matrix.Rotation(math.radians(30 * side), 3, "Z"))
     rounded_box(m, (0, y - 0.03, 2.38), (1.4, 0.08, 0.4), "Trim", 0.04)     # between the lights
     rounded_box(m, (0, y - 0.04, 1.3), (2.0, 0.1, 0.46), "Trim", 0.04)      # plate
     rounded_box(m, (0, -8.8, 0.74), (5.6, 0.6, 0.18), "Trim", 0.05)        # diffuser

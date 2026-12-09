@@ -1,13 +1,15 @@
--- The coupe's meshes (CarArt/build_coupe.py), in car space like StarterCar: the origin on
--- the ground midway between the axles, -Z forward, +X the car's right. It runs on the
--- starter car's frame (same wheels, wheelbase and collision boxes), so its wheel meshes
--- come from the starter car's pack (WheelPackId) and its rim styles from the rim pack.
--- Second version (2026-12-09): the first pass "looks legit identical to the already
--- existing car", so the body was remodelled with curved surfaces, flared arches and
--- smooth shading (the first pack was 129337285825865).
+-- The starter car's meshes: the coupe (CarArt/build_coupe.py), in car space: the origin
+-- on the ground midway between the axles, -Z forward, +X the car's right. Its wheel
+-- meshes come from the first starter car's pack (WheelPackId: that car's body is gone,
+-- its wheel stays) and its rim styles from the rim pack.
+-- History (2026-12-09): the first pass (129337285825865) "looks legit identical to the
+-- already existing car"; the second (88594254014233), curved with flares, became the
+-- starter, but its wheels sat "really set inwards" under "a lot of fender sticking out";
+-- this third pack slims the body so stock wheels sit nearly flush (the Wheel Offset mod
+-- pushes them out further).
 
 return {
-	MeshAssetId = 88594254014233, -- the body (a Model asset)
+	MeshAssetId = 89586260839121, -- the body (a Model asset)
 	WheelPackId = 132611236173633, -- the starter car's pack, for Wheel_Tire, Wheel_Rim, Wheel_RimBack
 	MeshRotation = { 0, 180, 0 }, -- (the upload comes in turned round)
 
@@ -26,16 +28,20 @@ return {
 	},
 
 	Body = {
-		{ Name = "Coupe_Paint", Color = "Paint", Center = { 0, 2.845, 0.02 }, Size = { 8.185, 4.57, 18.0 } },
-		{ Name = "Coupe_Glass", Color = "Glass", Center = { 0, 3.955, 0.675 }, Size = { 6.673, 2.251, 9.35 }, Reflectance = 0.05 },
-		{ Name = "Coupe_Trim", Color = "Trim", Center = { 0, 2.649, 0.035 }, Size = { 8.096, 4.277, 18.15 } },
-		{ Name = "Coupe_Well", Color = "Well", Center = { 0, 1.607, -0.15 }, Size = { 7.395, 2.026, 13.34 } },
-		{ Name = "Coupe_Chrome", Color = "Chrome", Center = { 0, 1.386, 0.103 }, Size = { 5.84, 1.511, 18.134 }, Reflectance = 0.25 },
-		{ Name = "Coupe_Headlight", Color = "Headlight", Center = { 0, 1.862, -8.876 }, Size = { 5.74, 0.483, 0.204 }, Material = "Neon" },
+		{ Name = "Coupe_Paint", Color = "Paint", Center = { 0, 2.845, 0.02 }, Size = { 7.945, 4.57, 18.0 } },
+		{ Name = "Coupe_Glass", Color = "Glass", Center = { 0, 3.954, 0.675 }, Size = { 6.476, 2.251, 9.35 }, Reflectance = 0.05 },
+		{ Name = "Coupe_Trim", Color = "Trim", Center = { 0, 2.649, 0.035 }, Size = { 7.856, 4.277, 18.15 } },
+		{ Name = "Coupe_Well", Color = "Well", Center = { 0, 1.607, -0.15 }, Size = { 7.115, 2.026, 13.34 } },
+		{ Name = "Coupe_Chrome", Color = "Chrome", Center = { 0, 1.386, 0.103 }, Size = { 5.7, 1.511, 18.134 }, Reflectance = 0.25 },
+		{ Name = "Coupe_Headlight", Color = "Headlight", Center = { 0, 1.862, -8.876 }, Size = { 5.6, 0.483, 0.204 }, Material = "Neon" },
 		{ Name = "Coupe_Fog", Color = "Fog", Center = { 0, 0.98, -9.0 }, Size = { 4.9, 0.16, 0.08 }, Material = "Neon" },
-		{ Name = "Coupe_Indicator", Color = "Indicator", Center = { 0, 1.773, 0.105 }, Size = { 6.174, 0.995, 18.01 } },
-		{ Name = "Coupe_Taillight", Color = "Taillight", Center = { 0, 2.385, 8.844 }, Size = { 6.371, 0.47, 0.512 }, Role = "Taillight" },
+		{ Name = "Coupe_Indicator", Color = "Indicator", Center = { 0, 1.773, 0.105 }, Size = { 6.054, 0.995, 18.01 } },
+		{ Name = "Coupe_Taillight", Color = "Taillight", Center = { 0, 2.385, 8.844 }, Size = { 6.211, 0.47, 0.512 }, Role = "Taillight" },
 	},
+
+	-- Where the underglow's LED strips go (CarBuilder): under the sills between the wheels
+	-- and behind the front lip and the rear diffuser, just under the body.
+	Underglow = { Height = 0.5, SideX = 3.1, SideLength = 7.2, FrontZ = -8.05, RearZ = 8.15, EndWidth = 4.6 },
 
 	Wheel = {
 		Center = { 2.92, 1.15, -5.4 },

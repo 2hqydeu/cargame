@@ -14,8 +14,11 @@ CarConfig.KmhPerStud = 1.008
 
 CarConfig.Cars = {
 	Starter = {
-		Name = "Starter Sedan",
-		Model = "StarterCar", -- Shared/CarModels/StarterCar
+		Name = "Starter Coupe",
+		-- Shared/CarModels/Coupe: a 90s German-style coupe (CarArt/build_coupe.py). It took
+		-- over from the first starter car, a plain sedan that was only something to drive
+		-- while the handling was worked out (2026-12-09).
+		Model = "Coupe",
 		Order = 1, -- (its place in the spawn menu)
 		Stats = { TopMph = 115, ZeroToSixty = 4.6 }, -- shown in the spawn menu (worked out, roughly)
 		Drive = "RWD", -- RWD, FWD or AWD
@@ -127,24 +130,6 @@ CarConfig.Cars = {
 	},
 }
 
--- The coupe (CarModels/Coupe, CarArt/build_coupe.py): a second car, free for everyone
--- (Progress gives every save one), on the starter car's frame, engine and tuning: only
--- the body differs, so it drives exactly the same. (The user wants its shape redone
--- completely later.)
-do
-	local function deep(t)
-		local out = {}
-		for k, v in t do
-			out[k] = type(v) == "table" and deep(v) or v
-		end
-		return out
-	end
-	local coupe = deep(CarConfig.Cars.Starter)
-	coupe.Name = "90s Coupe"
-	coupe.Model = "Coupe"
-	coupe.Order = 2
-	CarConfig.Cars.Coupe = coupe
-end
 
 -- Car sounds (CarVisuals plays them on every car). The engine is one steady recording:
 -- its pitch climbs from IdleSpeed at idle to RedlineSpeed at the redline, and it's
@@ -192,6 +177,7 @@ CarConfig.Mods = {
 	RideHeight = { Default = 0, Min = -0.45, Max = 0.6 }, -- studs, negative is lower
 	Camber = { Default = 0, Min = -10, Max = 3 }, -- degrees, negative tips the tops in
 	WheelSize = { Default = 1, Min = 0.9, Max = 1.15 },
+	WheelOffset = { Default = 0, Min = 0, Max = 0.4 }, -- studs the wheels are drawn further out (looks only)
 	DriftKit = { Default = false },
 }
 
@@ -329,6 +315,7 @@ function CarConfig.Tuned(carId, mods)
 	end
 	tune.Suspension.MountY += -get("RideHeight")
 	tune.Wheels.Radius *= get("WheelSize")
+	tune.WheelOffset = get("WheelOffset")
 	tune.Camber = get("Camber")
 	tune.Paint = get("Paint")
 	tune.RimColor = get("RimColor")

@@ -32,7 +32,7 @@ local function retune(d)
 	local c = d.Tune.Chassis.Main.Center
 	local origin = Vector3.new(c[1], c[2], c[3])
 	for _, w in d.Wheels do
-		w.Mount = Vector3.new(w.Side * d.Tune.Wheels.Track, d.Tune.Suspension.MountY, w.Front and d.Tune.Wheels.Front or d.Tune.Wheels.Rear)
+		w.Mount = Vector3.new(w.Side * (d.Tune.Wheels.Track + (d.Tune.WheelOffset or 0)), d.Tune.Suspension.MountY, w.Front and d.Tune.Wheels.Front or d.Tune.Wheels.Rear)
 			- origin
 	end
 end

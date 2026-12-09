@@ -228,11 +228,13 @@ function CarBuilder.Build(carId, mods)
 			light.Shadows = true
 			light.Parent = at
 		end
-		local y = 0.72 -- (just under the body)
-		strip(Vector3.new(0.05, 0.05, 7.6), Vector3.new(-3.45, y, 0), Vector3.new(-1, 0, 0))
-		strip(Vector3.new(0.05, 0.05, 7.6), Vector3.new(3.45, y, 0), Vector3.new(1, 0, 0))
-		strip(Vector3.new(5.2, 0.05, 0.05), Vector3.new(0, y, -8.3), Vector3.new(0, 0, -1))
-		strip(Vector3.new(5.2, 0.05, 0.05), Vector3.new(0, y, 8.3), Vector3.new(0, 0, 1))
+		-- where the strips go: the car's own (manifest.Underglow) or the first car's
+		local at = manifest.Underglow or { Height = 0.72, SideX = 3.45, SideLength = 7.6, FrontZ = -8.3, RearZ = 8.3, EndWidth = 5.2 }
+		local y = at.Height
+		strip(Vector3.new(0.05, 0.05, at.SideLength), Vector3.new(-at.SideX, y, 0), Vector3.new(-1, 0, 0))
+		strip(Vector3.new(0.05, 0.05, at.SideLength), Vector3.new(at.SideX, y, 0), Vector3.new(1, 0, 0))
+		strip(Vector3.new(at.EndWidth, 0.05, 0.05), Vector3.new(0, y, at.FrontZ), Vector3.new(0, 0, -1))
+		strip(Vector3.new(at.EndWidth, 0.05, 0.05), Vector3.new(0, y, at.RearZ), Vector3.new(0, 0, 1))
 	end
 
 	-- the wheels: a hub on a Motor6D at the top of each spring, the tire and rim welded to it
@@ -242,7 +244,8 @@ function CarBuilder.Build(carId, mods)
 	for _, name in CarBuilder.WheelNames do
 		local front = string.sub(name, 1, 1) == "F"
 		local side = string.sub(name, 2, 2) == "R" and 1 or -1
-		local mount = Vector3.new(side * w.Track, tune.Suspension.MountY, front and w.Front or w.Rear)
+		-- (the Wheel Offset mod draws the wheels further out; the physics keeps w.Track)
+		local mount = Vector3.new(side * (w.Track + (tune.WheelOffset or 0)), tune.Suspension.MountY, front and w.Front or w.Rear)
 		local hub = Instance.new("Part")
 		dress(hub, false)
 		hub.Name = "Wheel" .. name

@@ -172,12 +172,25 @@ ModShop.Categories = {
 	},
 	{
 		Id = "WheelSize",
-		Label = "WHEEL SIZE",
+		Label = "SIZE",
 		Kind = "Choice",
 		Options = {
 			{ Name = "Stock", Value = 1, Price = 0 },
 			{ Name = "Small", Value = 0.92, Price = 700 },
 			{ Name = "Big", Value = 1.1, Price = 1000 },
+		},
+	},
+	{
+		-- how far out the wheels sit (looks only: the user found the stock wheels "really
+		-- set inwards" under the fenders)
+		Id = "WheelOffset",
+		Label = "OFFSET",
+		Kind = "Choice",
+		Options = {
+			{ Name = "Stock", Value = 0, Price = 0 },
+			{ Name = "Spacers", Value = 0.08, Price = 600 },
+			{ Name = "Flush", Value = 0.16, Price = 900 },
+			{ Name = "Poke", Value = 0.28, Price = 1200 },
 		},
 	},
 	{
@@ -200,7 +213,7 @@ ModShop.Tabs = {
 	{ Label = "HEADLIGHTS", Sections = { "HeadlightColor" } },
 	{ Label = "RIDE HEIGHT", Sections = { "RideHeight" } },
 	{ Label = "CAMBER", Sections = { "Camber" } },
-	{ Label = "WHEEL SIZE", Sections = { "WheelSize" } },
+	{ Label = "WHEEL FIT", Sections = { "WheelSize", "WheelOffset" } },
 	{ Label = "DRIFT KIT", Sections = { "DriftKit" } },
 }
 

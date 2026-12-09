@@ -32,11 +32,33 @@ local function defaults()
 		Selected = "Starter",
 		Cars = {
 			Starter = { Mods = {} },
-			Coupe = { Mods = {} }, -- (free: every save gets it, old ones too, when they load)
 		},
 		Stats = { Distance = 0, TopKmh = 0 },
 		Settings = { Units = "MPH", Keys = {} },
 	}
+end
+
+-- For a while the coupe was its own free car (Cars.Coupe); now it's the starter car's
+-- body (2026-12-09). Fold it in: everything bought on either stays owned, and the
+-- coupe's look wins if it was the car in use. A selected car that no longer exists
+-- goes back to the starter.
+local function migrate(data)
+	local coupe = data.Cars.Coupe
+	if coupe then
+		local starter = data.Cars.Starter
+		starter.Owned = starter.Owned or {}
+		for key, v in coupe.Owned or {} do
+			starter.Owned[key] = v
+		end
+		if data.Selected == "Coupe" then
+			starter.Mods = coupe.Mods or {}
+		end
+		data.Cars.Coupe = nil
+	end
+	if not data.Cars[data.Selected] then
+		data.Selected = "Starter"
+	end
+	return data
 end
 
 local function fill(data, template)
@@ -72,7 +94,7 @@ function Progress.Load(player)
 	else
 		ok = false
 	end
-	data = fill(type(data) == "table" and data or {}, defaults())
+	data = migrate(fill(type(data) == "table" and data or {}, defaults()))
 	profiles[player] = data
 	loadedOk[player] = ok
 	player:SetAttribute("Cash", data.Cash)
