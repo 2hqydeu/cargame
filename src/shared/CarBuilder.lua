@@ -195,7 +195,7 @@ function CarBuilder.Build(carId, mods)
 		local light = Instance.new("SurfaceLight")
 		light.Face = Enum.NormalId.Bottom
 		light.Color = c
-		light.Brightness = 14
+		light.Brightness = 18
 		light.Range = 9
 		light.Angle = 170
 		light.Shadows = false
@@ -203,8 +203,8 @@ function CarBuilder.Build(carId, mods)
 		for _, z in { -5, 5 } do
 			local glow = Instance.new("PointLight")
 			glow.Color = c
-			glow.Brightness = 2.5
-			glow.Range = 11
+			glow.Brightness = 1.4 -- (2.5 tinted the whole car the glow color)
+			glow.Range = 9
 			glow.Shadows = false
 			local at = Instance.new("Attachment")
 			at.Position = Vector3.new(0, -0.3, z)

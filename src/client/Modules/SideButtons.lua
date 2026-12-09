@@ -100,7 +100,8 @@ function SideButtons:Refresh()
 		local code = pad and Controls.ByAction[c.Action].Pad or Settings.Key(c.Action)
 		local name = Controls.KeyName(code)
 		c.Label.Text = name
-		c.Cap.Size = UDim2.fromOffset(#name > 1 and math.max(24, 10 + #name * 7) or 24, 24)
+		-- (7 px a letter clipped "D-DOWN")
+		c.Cap.Size = UDim2.fromOffset(#name > 1 and math.max(24, 12 + #name * 8) or 24, 24)
 	end
 end
 

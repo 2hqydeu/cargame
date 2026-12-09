@@ -42,7 +42,7 @@ end
 -- A car model for the preview, standing as it does on the road: wheels hung where the
 -- springs rest, tilted by the camber, and the whole car lifted or dropped so the tires
 -- touch the floor (so ride height and wheel size show). Underglow can't light a
--- preview window, so a soft glow on the floor stands in for it.
+-- preview window, so a soft glow painted on the floor stands in for it.
 local function previewModel(carId, mods)
 	local model, tune = CarBuilder.Build(carId, mods)
 	local susp = tune.Suspension
@@ -64,18 +64,24 @@ local function previewModel(carId, mods)
 	end
 	local ground = susp.MountY - rest - tune.Wheels.Radius -- (the road, in car space)
 	if typeof(tune.Underglow) == "Color3" then
-		local glow = Instance.new("Part")
-		glow.Name = "GlowFloor"
-		glow.Material = Enum.Material.Neon
-		glow.Color = tune.Underglow
-		glow.Transparency = 0.45
-		glow.Size = Vector3.new(1, 1, 1)
-		glow.CFrame = CFrame.new(0, ground + 0.06, 0)
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Scale = Vector3.new(10, 0.05, 21)
-		mesh.Parent = glow
-		glow.Parent = model
+		-- see-through ellipses stacked smaller and smaller, so the glow is strongest under
+		-- the car and fades out at the edges (one solid ellipse read as a flat blob)
+		local layers = 8
+		for i = 1, layers do
+			local k = 1.3 - 0.85 * (i - 1) / (layers - 1)
+			local glow = Instance.new("Part")
+			glow.Name = "GlowFloor"
+			glow.Material = Enum.Material.Neon
+			glow.Color = tune.Underglow
+			glow.Transparency = 0.87
+			glow.Size = Vector3.new(1, 1, 1)
+			glow.CFrame = CFrame.new(0, ground + 0.03 + i * 0.012, 0)
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Scale = Vector3.new(9 * k, 0.02, 17 * k)
+			mesh.Parent = glow
+			glow.Parent = model
+		end
 	end
 	anchorAll(model)
 	model:PivotTo(CFrame.new(0, -ground, 0))
@@ -96,14 +102,20 @@ function GarageMenu.Build(parent)
 	end)
 
 	-- left: the preview
+	-- (a studio-grey backdrop, lighter at the top: on near-black the car still looked dark)
 	local preview = UI.new("Frame", {
 		Size = UDim2.new(0, PREVIEW_W, 1, 0),
-		BackgroundColor3 = UI.Colors.Key,
-		BackgroundTransparency = 0.35,
+		BackgroundColor3 = Color3.new(1, 1, 1),
 		BorderSizePixel = 0,
 		ZIndex = 21,
 		Parent = body,
-	}, { UI.corner(12) })
+	}, {
+		UI.corner(12),
+		UI.new("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new(Color3.fromRGB(116, 124, 138), Color3.fromRGB(56, 60, 70)),
+		}),
+	})
 	-- (bright: the first preview was "really dark... you can hardly see anything")
 	self.View = UI.new("ViewportFrame", {
 		Size = UDim2.fromScale(1, 1),
@@ -125,7 +137,7 @@ function GarageMenu.Build(parent)
 	floor.Anchored = true
 	floor.Size = Vector3.new(0.4, 46, 46)
 	floor.CFrame = CFrame.new(0, -0.2, 0) * CFrame.Angles(0, 0, math.rad(90))
-	floor.Color = Color3.fromRGB(58, 60, 66)
+	floor.Color = Color3.fromRGB(96, 100, 110)
 	floor.Material = Enum.Material.SmoothPlastic
 	floor.Parent = self.View
 	-- the camera: drag to turn it round the car, scroll to zoom; it turns on its own
@@ -136,6 +148,7 @@ function GarageMenu.Build(parent)
 		local kind = input.UserInputType
 		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
 			self.Dragging = true
+			self.DragFrom = Vector2.new(input.Position.X, input.Position.Y)
 			self.LastTouch = os.clock()
 		elseif kind == Enum.UserInputType.MouseWheel then
 			self.Zoom = math.clamp(self.Zoom - input.Position.Z * 2.5, ZOOM_MIN, ZOOM_MAX)
@@ -144,8 +157,12 @@ function GarageMenu.Build(parent)
 	end)
 	UserInputService.InputChanged:Connect(function(input)
 		if self.Dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-			self.Yaw -= input.Delta.X * 0.009
-			self.Pitch = math.clamp(self.Pitch + input.Delta.Y * 0.006, math.rad(3), math.rad(70))
+			-- (by how far the pointer moved since last time: Delta came through tiny)
+			local at = Vector2.new(input.Position.X, input.Position.Y)
+			local moved = at - (self.DragFrom or at)
+			self.DragFrom = at
+			self.Yaw -= moved.X * 0.009
+			self.Pitch = math.clamp(self.Pitch + moved.Y * 0.006, math.rad(3), math.rad(70))
 			self.LastTouch = os.clock()
 		elseif input.KeyCode == Enum.KeyCode.Thumbstick2 and self.Window.Visible and input.Position.Magnitude > 0.2 then
 			self.StickX = input.Position.X
@@ -213,6 +230,7 @@ function GarageMenu.Build(parent)
 		})
 		b.MouseButton1Click:Connect(function()
 			self.Category = c.Id
+			self.Options.CanvasPosition = Vector2.zero -- (a new tab starts at its top)
 			self:Refresh()
 		end)
 		b.MouseLeave:Connect(function()
@@ -244,6 +262,8 @@ function GarageMenu.Build(parent)
 		ZIndex = 22,
 		Parent = right,
 	})
+	-- (room for the picked swatch's outline, which the list's edge cut off)
+	UI.new("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingLeft = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3), Parent = self.Options })
 	self.PickedName = UI.label({
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 0, 1, -100),

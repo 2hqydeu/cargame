@@ -9,6 +9,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local CarState = require(script.Parent:WaitForChild("CarState"))
+
 local ChaseCam = {}
 
 local BIND = "CarChaseCam"
@@ -67,7 +69,7 @@ local function step(dt)
 		orbitPitch = math.clamp(orbitPitch + delta.Y * 0.005, PITCH_MIN, PITCH_MAX)
 		lastLook = now
 	end
-	if stick.Magnitude > 0.15 then
+	if stick.Magnitude > 0.15 and not CarState.MenuOpen then -- (the stick turns the garage preview then)
 		orbitYaw -= stick.X * dt * 2.6
 		orbitPitch = math.clamp(orbitPitch - stick.Y * dt * 1.8, PITCH_MIN, PITCH_MAX)
 		lastLook = now
@@ -147,7 +149,8 @@ function ChaseCam.Start(model, centerOffset)
 		end
 	end))
 	table.insert(connections, UserInputService.InputChanged:Connect(function(input, processed)
-		if input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
+		if input.UserInputType == Enum.UserInputType.MouseWheel and not processed and not CarState.MenuOpen then
+			-- (scrolling in the garage zoomed this camera too)
 			dist = math.clamp(dist - input.Position.Z * 2, DIST_MIN, DIST_MAX)
 		elseif input.KeyCode == Enum.KeyCode.Thumbstick2 then
 			stick = Vector2.new(input.Position.X, input.Position.Y)
