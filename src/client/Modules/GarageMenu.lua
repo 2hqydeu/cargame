@@ -143,7 +143,10 @@ end
 function GarageMenu.Build(parent)
 	local self = setmetatable({}, GarageMenu)
 	self.Tab = 1
-	self.Pick = nil -- { Category, Name, Value }: the option picked last, not yet fitted
+	-- what's picked and not yet fitted, per category ({ Name, Value }): the car shows all of
+	-- them together; the button acts on the one picked last (LastPick)
+	self.Picks = {}
+	self.LastPick = nil
 	self.TabButtons = {}
 	self.Yaw, self.Pitch, self.Zoom = math.rad(140), math.rad(12), ZOOM_START
 	self.LastTouch = 0
@@ -361,7 +364,8 @@ function GarageMenu:Open()
 	self.Info.Visible = true
 	self.Active = true
 	self.Message = nil
-	self.Pick = nil
+	table.clear(self.Picks)
+	self.LastPick = nil
 	self.LastTouch = 0
 	self:RefreshHint()
 	self.Showroom.Parent = workspace
@@ -440,16 +444,18 @@ end
 
 -- The value a category shows: the pick's, else the one fitted.
 function GarageMenu:ShownValue(categoryId)
-	if self.Pick and self.Pick.Category == categoryId then
-		return self.Pick.Value
+	local pick = self.Picks[categoryId]
+	if pick then
+		return pick.Value
 	end
 	return self.State and self.State.Values[categoryId]
 end
 
 -- The option a category shows: the pick's, else the one fitted.
 function GarageMenu:Shown(categoryId)
-	if self.Pick and self.Pick.Category == categoryId then
-		return ModShop.Option(categoryId, self.Pick.Name)
+	local pick = self.Picks[categoryId]
+	if pick then
+		return ModShop.Option(categoryId, pick.Name)
 	end
 	local name = self.State and self.State.Fitted[categoryId]
 	return ModShop.Option(categoryId, name or "") or ModShop.ById[categoryId].Options[1]
@@ -508,7 +514,8 @@ function GarageMenu:LightTabs()
 end
 
 function GarageMenu:PickOption(categoryId, option, value)
-	self.Pick = { Category = categoryId, Name = option.Name, Value = value }
+	self.Picks[categoryId] = { Name = option.Name, Value = value }
+	self.LastPick = categoryId
 	self.Message = nil
 	self:Refresh()
 end
@@ -777,7 +784,8 @@ function GarageMenu:PickerMove(input)
 	self:PickerShow()
 	local c = toTable(Color3.fromHSV(self.Hsv[1], self.Hsv[2], self.Hsv[3]))
 	local option = ModShop.Option(parts.Category, "Custom")
-	self.Pick = { Category = parts.Category, Name = option.Name, Value = c }
+	self.Picks[parts.Category] = { Name = option.Name, Value = c }
+	self.LastPick = parts.Category
 	self.Message = nil
 	local swatch = parts.Square.Parent.Parent:FindFirstChild("List")
 	swatch = swatch and swatch:FindFirstChild("Custom")
@@ -815,9 +823,11 @@ function GarageMenu:Refresh()
 	end
 end
 
--- The category the button acts on: the one picked last, else the tab's first.
+-- The category the button acts on: the one picked last if it's on this tab, else the
+-- tab's first.
 function GarageMenu:ActiveCategory()
-	return self.Pick and self.Pick.Category or ModShop.Tabs[self.Tab].Sections[1]
+	local sections = ModShop.Tabs[self.Tab].Sections
+	return table.find(sections, self.LastPick) and self.LastPick or sections[1]
 end
 
 function GarageMenu:IsFitted(categoryId)
@@ -860,21 +870,19 @@ function GarageMenu:RefreshFooter()
 end
 
 function GarageMenu:FitPicked()
-	if not self.State or self.Busy or not self.Pick then
-		return
-	end
-	local pick = self.Pick
-	if self:IsFitted(pick.Category) then
+	local categoryId = self:ActiveCategory()
+	local pick = self.Picks[categoryId]
+	if not self.State or self.Busy or not pick or self:IsFitted(categoryId) then
 		return
 	end
 	self.Busy = true
-	local ok, state, message = pcall(remotes.Garage.InvokeServer, remotes.Garage, "Fit", pick.Category, pick.Name, pick.Value)
+	local ok, state, message = pcall(remotes.Garage.InvokeServer, remotes.Garage, "Fit", categoryId, pick.Name, pick.Value)
 	self.Busy = false
 	if ok and state then
 		self.State = state
 		self.Message = message and string.upper(message) or nil
-		if state.Fitted[pick.Category] == pick.Name then
-			self.Pick = nil
+		if state.Fitted[categoryId] == pick.Name then
+			self.Picks[categoryId] = nil -- (fitted: the car shows it from the state now)
 		end
 	end
 	self:Refresh()

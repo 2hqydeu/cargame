@@ -81,14 +81,21 @@ local function add(model)
 	end
 	local body = model:WaitForChild("Body", 10)
 	if body then
-		for _, p in body:GetDescendants() do
+		-- (and any that arrive later: the first car of a session got its headlight beams
+		-- after this ran, and they never came on at night)
+		local function light(p)
 			if p:IsA("BasePart") and p:GetAttribute("Role") == "Taillight" then
 				table.insert(d.Lights, { Part = p, Color = p.Color })
-			end
-			if p:IsA("SpotLight") and p.Parent.Name == "HeadlightBeams" then
+				d.Braking = nil
+			elseif p:IsA("SpotLight") and p.Parent and p.Parent.Name == "HeadlightBeams" then
 				table.insert(d.Beams, p)
+				d.BeamsOn = nil
 			end
 		end
+		for _, p in body:GetDescendants() do
+			light(p)
+		end
+		d.LateLight = body.DescendantAdded:Connect(light)
 	end
 	d.EngineSound = loop(chassis, SOUNDS.Engine)
 	d.SkidSound = loop(chassis, SOUNDS.Skid)
@@ -130,6 +137,9 @@ local function remove(model)
 	local d = tracked[model]
 	if d then
 		d.Changed:Disconnect()
+		if d.LateLight then
+			d.LateLight:Disconnect()
+		end
 		for _, s in { d.EngineSound, d.SkidSound } do
 			if s then
 				s:Destroy()
@@ -191,7 +201,8 @@ local function layMark(from, to, up, width)
 	end
 	local along = to - from
 	local mid = (from + to) / 2 + up * 0.04
-	p.Size = Vector3.new(width, 0.05, along.Magnitude + 0.12)
+	-- (end to end: overlapping see-through strips showed dark bars across the mark)
+	p.Size = Vector3.new(width, 0.05, along.Magnitude)
 	p.CFrame = CFrame.lookAt(mid, mid + along, up)
 	p.Transparency = MARK_BASE
 	for age, t in MARK_FADE do
