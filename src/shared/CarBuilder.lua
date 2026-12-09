@@ -170,6 +170,22 @@ function CarBuilder.Build(carId, mods)
 		end
 	end
 
+	-- Body kit parts (the kit mods): the pieces of the option fitted in each, from the car's
+	-- kit pack (manifest.Kits; the "Stock" options have none). Paint pieces take the paint.
+	if meshes and manifest.Kits then
+		for _, modName in CarConfig.KitMods do
+			local options = manifest.Kits[modName]
+			for _, info in options and options[tune.Kit[modName]] or {} do
+				local source = meshes:FindFirstChild(info.Name)
+				if source then
+					local p = piece(source, info, manifest, tune, CFrame.new(v3(info.Center)) * turn, 1)
+					p.Parent = body
+					weld(chassis, p)
+				end
+			end
+		end
+	end
+
 	-- Headlight beams: off until CarVisuals turns them on (at night, while someone drives),
 	-- in the headlights' color (a mod), tipped a little down at the road.
 	local beams = Instance.new("Part")

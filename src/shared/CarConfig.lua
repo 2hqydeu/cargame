@@ -172,7 +172,17 @@ CarConfig.Mods = {
 	PaintFinish = { Default = "Stock" }, -- a key of CarConfig.Finishes
 	RimFinish = { Default = "Stock" }, -- a key of CarConfig.Finishes
 	HeadlightColor = { Default = nil }, -- a Color3, or nil for the car's own
-	BodyKit = { Default = "Stock" },
+	-- body kit parts (CarKits): the option fitted in each, "Stock" for none (looks only)
+	KitFront = { Default = "Stock" },
+	KitSides = { Default = "Stock" },
+	KitRear = { Default = "Stock" },
+	Spoiler = { Default = "Stock" },
+	Fenders = { Default = "Stock" },
+	Hood = { Default = "Stock" },
+	Roof = { Default = "Stock" },
+	Exhaust = { Default = "Stock" },
+	MudFlaps = { Default = "Stock" },
+	TowHook = { Default = "Stock" },
 	Rims = { Default = "Stock" },
 	RideHeight = { Default = 0, Min = -0.45, Max = 0.6 }, -- studs, negative is lower
 	Camber = { Default = 0, Min = -10, Max = 3 }, -- degrees, negative tips the tops in
@@ -180,6 +190,9 @@ CarConfig.Mods = {
 	WheelOffset = { Default = 0, Min = 0, Max = 0.4 }, -- studs the wheels are drawn further out (looks only)
 	DriftKit = { Default = false },
 }
+
+-- The body kit mods, in the order CarBuilder adds their parts.
+CarConfig.KitMods = { "KitFront", "KitSides", "KitRear", "Spoiler", "Fenders", "Hood", "Roof", "Exhaust", "MudFlaps", "TowHook" }
 
 -- The drift kit: an arcade drift (CarPhysics' drift block). Out of a drift the car grips
 -- much like the stock one, a little looser. A drift starts from the handbrake above
@@ -316,6 +329,10 @@ function CarConfig.Tuned(carId, mods)
 	tune.Suspension.MountY += -get("RideHeight")
 	tune.Wheels.Radius *= get("WheelSize")
 	tune.WheelOffset = get("WheelOffset")
+	tune.Kit = {}
+	for _, name in CarConfig.KitMods do
+		tune.Kit[name] = get(name)
+	end
 	tune.Camber = get("Camber")
 	tune.Paint = get("Paint")
 	tune.RimColor = get("RimColor")

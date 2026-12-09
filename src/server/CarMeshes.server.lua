@@ -20,7 +20,7 @@ for _, module in CarModels:GetChildren() do
 	local meshes = Instance.new("Folder")
 	meshes.Name = module.Name
 	local ids = {}
-	for _, key in { "MeshAssetId", "WheelPackId", "RimPackId" } do
+	for _, key in { "MeshAssetId", "WheelPackId", "RimPackId", "KitPackId" } do
 		if data[key] then
 			table.insert(ids, data[key])
 		end

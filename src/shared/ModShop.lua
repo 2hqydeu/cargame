@@ -193,6 +193,105 @@ ModShop.Categories = {
 			{ Name = "Poke", Value = 0.28, Price = 1200 },
 		},
 	},
+	-- Body kit parts (CarKits, CarArt/build_coupe_kit.py): mix and match, looks only.
+	{
+		Id = "KitFront",
+		Label = "FRONT",
+		Kind = "Choice",
+		Options = {
+			{ Name = "Stock", Value = "Stock", Price = 0 },
+			{ Name = "Lip", Value = "Lip", Price = 800 },
+			{ Name = "Splitter", Value = "Splitter", Price = 1500 },
+			{ Name = "Splitter + Canards", Value = "Canards", Price = 2200 },
+		},
+	},
+	{
+		Id = "KitSides",
+		Label = "SIDES",
+		Kind = "Choice",
+		Options = {
+			{ Name = "Stock", Value = "Stock", Price = 0 },
+			{ Name = "Skirts", Value = "Skirts", Price = 900 },
+			{ Name = "Aero Skirts", Value = "Aero", Price = 1600 },
+		},
+	},
+	{
+		Id = "KitRear",
+		Label = "REAR",
+		Kind = "Choice",
+		Options = {
+			{ Name = "Stock", Value = "Stock", Price = 0 },
+			{ Name = "Diffuser", Value = "Diffuser", Price = 900 },
+			{ Name = "Race Diffuser", Value = "Race", Price = 1800 },
+		},
+	},
+	{
+		Id = "Spoiler",
+		Label = "SPOILER",
+		Kind = "Choice",
+		Options = {
+			{ Name = "Stock Lip", Value = "Stock", Price = 0 },
+			{ Name = "Ducktail", Value = "Ducktail", Price = 700 },
+			{ Name = "Low Wing", Value = "LowWing", Price = 1500 },
+			{ Name = "GT Wing", Value = "GTWing", Price = 3000 },
+			{ Name = "Swan Neck", Value = "SwanNeck", Price = 3500 },
+		},
+	},
+	{
+		Id = "Fenders",
+		Label = "FENDERS",
+		Kind = "Choice",
+		Options = {
+			{ Name = "Stock", Value = "Stock", Price = 0 },
+			{ Name = "Widebody", Value = "Widebody", Price = 4000 }, -- (pairs with the Poke wheel offset)
+		},
+	},
+	{
+		Id = "Hood",
+		Label = "HOOD",
+		Kind = "Choice",
+		Options = {
+			{ Name = "Stock", Value = "Stock", Price = 0 },
+			{ Name = "Vented", Value = "Vented", Price = 1200 },
+			{ Name = "Carbon", Value = "Carbon", Price = 1800 },
+		},
+	},
+	{
+		Id = "Roof",
+		Label = "ROOF",
+		Kind = "Choice",
+		Options = {
+			{ Name = "Stock", Value = "Stock", Price = 0 },
+			{ Name = "Roof Scoop", Value = "Scoop", Price = 900 },
+		},
+	},
+	{
+		Id = "Exhaust",
+		Label = "EXHAUST",
+		Kind = "Choice",
+		Options = {
+			{ Name = "Twin", Value = "Stock", Price = 0 },
+			{ Name = "Quad", Value = "Quad", Price = 800 },
+		},
+	},
+	{
+		Id = "MudFlaps",
+		Label = "MUD FLAPS",
+		Kind = "Choice",
+		Options = {
+			{ Name = "None", Value = "Stock", Price = 0 },
+			{ Name = "Mud Flaps", Value = "On", Price = 500 },
+		},
+	},
+	{
+		Id = "TowHook",
+		Label = "TOW HOOK",
+		Kind = "Choice",
+		Options = {
+			{ Name = "None", Value = "Stock", Price = 0 },
+			{ Name = "Tow Hook", Value = "On", Price = 300 },
+		},
+	},
 	{
 		Id = "DriftKit",
 		Label = "DRIFT KIT",
@@ -214,6 +313,8 @@ ModShop.Tabs = {
 	{ Label = "RIDE HEIGHT", Sections = { "RideHeight" } },
 	{ Label = "CAMBER", Sections = { "Camber" } },
 	{ Label = "WHEEL FIT", Sections = { "WheelSize", "WheelOffset" } },
+	{ Label = "AERO KIT", Sections = { "KitFront", "KitSides", "KitRear", "Spoiler" } },
+	{ Label = "BODY PARTS", Sections = { "Fenders", "Hood", "Roof", "Exhaust", "MudFlaps", "TowHook" } },
 	{ Label = "DRIFT KIT", Sections = { "DriftKit" } },
 }
 

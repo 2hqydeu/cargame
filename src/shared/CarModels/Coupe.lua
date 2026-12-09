@@ -13,6 +13,9 @@
 return {
 	MeshAssetId = 79609293821744, -- the body (a Model asset)
 	WheelPackId = 132611236173633, -- the starter car's pack, for Wheel_Tire, Wheel_Rim, Wheel_RimBack
+	KitPackId = 133273761775937, -- the body kit parts (CarArt/build_coupe_kit.py)
+	-- which kit parts each body kit option adds (generated with the kit pack)
+	Kits = require(script.Parent.Parent:WaitForChild("CarKits"):WaitForChild("Coupe")),
 	MeshRotation = { 0, 180, 0 }, -- (the upload comes in turned round)
 
 	Colors = {
@@ -23,6 +26,8 @@ return {
 		Indicator = { 255, 160, 40 },
 		Fog = { 255, 214, 90 },
 		Chrome = { 196, 200, 208 },
+		Carbon = { 34, 35, 40 },
+		Tow = { 214, 36, 36 },
 		Well = { 16, 16, 18 },
 		Tire = { 30, 30, 33 },
 		RimBack = { 58, 60, 66 },
