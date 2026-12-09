@@ -549,6 +549,10 @@ function GarageMenu:BuildSection(categoryId, order, header)
 			Parent = section,
 		})
 	end
+	if category.Kind == "Slider" then
+		self:BuildSlider(section, categoryId)
+		return
+	end
 	local list = UI.new("Frame", {
 		Name = "List",
 		LayoutOrder = 1,
@@ -767,7 +771,104 @@ function GarageMenu:PickerShow()
 	parts.HueKnob.Position = UDim2.fromScale(h, 0.5)
 end
 
+-- A slider section (free): a bar with a knob, and the value as a percentage.
+function GarageMenu:SliderValue(categoryId)
+	local v = self:ShownValue(categoryId)
+	if type(v) ~= "number" then
+		v = CarConfig.Mods[categoryId].Default
+	end
+	return v
+end
+
+function GarageMenu:BuildSlider(section, categoryId)
+	local row = UI.new("Frame", {
+		Name = "Slider",
+		LayoutOrder = 1,
+		Size = UDim2.new(1, -6, 0, 44),
+		BackgroundTransparency = 1,
+		ZIndex = 23,
+		Parent = section,
+	})
+	local bar = UI.new("TextButton", {
+		Name = "Bar",
+		AutoButtonColor = false,
+		Text = "",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 12, 0.5, 0),
+		Size = UDim2.new(1, -96, 0, 12),
+		BackgroundColor3 = UI.Colors.Key,
+		BorderSizePixel = 0,
+		ZIndex = 23,
+		Parent = row,
+	}, { UI.corner(0, 0.5), UI.stroke(nil, 1, 0.7) })
+	local fill = UI.new("Frame", {
+		BackgroundColor3 = UI.Colors.Text,
+		BorderSizePixel = 0,
+		ZIndex = 24,
+		Parent = bar,
+	}, { UI.corner(0, 0.5) })
+	local knob = UI.new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(26, 26),
+		BackgroundColor3 = UI.Colors.Text,
+		BorderSizePixel = 0,
+		ZIndex = 25,
+		Parent = bar,
+	}, { UI.corner(0, 0.5), UI.stroke(UI.Colors.Panel, 2, 0) })
+	local label = UI.label({
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(64, 30),
+		FontFace = UI.FontHeavy,
+		TextSize = 20,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 23,
+		Parent = row,
+	})
+	self.SliderParts = { Category = categoryId, Bar = bar, Fill = fill, Knob = knob, Label = label }
+	self:SliderShow(self:SliderValue(categoryId))
+	for _, target in { bar, fill, knob } do
+		target.Active = true
+		target.InputBegan:Connect(function(input)
+			local kind = input.UserInputType
+			if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+				self.PickerDrag = "Slider"
+				self:SliderMove(input)
+			end
+		end)
+	end
+end
+
+function GarageMenu:SliderShow(value)
+	local parts = self.SliderParts
+	local c = ModShop.ById[parts.Category]
+	local t = (value - c.Min) / (c.Max - c.Min)
+	parts.Fill.Size = UDim2.fromScale(t, 1)
+	parts.Knob.Position = UDim2.fromScale(t, 0.5)
+	parts.Label.Text = math.round(value * 100) .. "%"
+end
+
+function GarageMenu:SliderMove(input)
+	local parts = self.SliderParts
+	if not parts then
+		return
+	end
+	local c = ModShop.ById[parts.Category]
+	local rel = math.clamp((pointer(input).X - parts.Bar.AbsolutePosition.X) / parts.Bar.AbsoluteSize.X, 0, 1)
+	local value = ModShop.CleanSlider(parts.Category, c.Min + rel * (c.Max - c.Min))
+	self.Picks[parts.Category] = { Name = c.Options[1].Name, Value = value }
+	self.LastPick = parts.Category
+	self.Message = nil
+	self:SliderShow(value)
+	self.Dirty = true
+	self:RefreshFooter()
+end
+
 function GarageMenu:PickerMove(input)
+	if self.PickerDrag == "Slider" then
+		self:SliderMove(input)
+		return
+	end
 	local parts = self.PickerParts
 	if not parts then
 		return
@@ -811,7 +912,7 @@ function GarageMenu:Refresh()
 			child:Destroy()
 		end
 	end
-	self.PickerParts = nil
+	self.PickerParts, self.SliderParts = nil, nil
 	local tab = ModShop.Tabs[self.Tab]
 	for i, categoryId in tab.Sections do
 		self:BuildSection(categoryId, i, #tab.Sections > 1)
@@ -836,6 +937,13 @@ function GarageMenu:IsFitted(categoryId)
 	if not state or shown.Name ~= state.Fitted[categoryId] then
 		return false
 	end
+	if shown.Slider then
+		local fitted = state.Values[categoryId]
+		if type(fitted) ~= "number" then
+			fitted = CarConfig.Mods[categoryId].Default
+		end
+		return math.abs(self:SliderValue(categoryId) - fitted) < 0.001
+	end
 	return not shown.Custom or ModShop.Same(self:ShownValue(categoryId), state.Values[categoryId])
 end
 
@@ -849,6 +957,8 @@ function GarageMenu:RefreshFooter()
 	if shown.Custom then
 		local c = self:ColorOf(categoryId)
 		name = string.format("CUSTOM  #%02X%02X%02X", c[1], c[2], c[3])
+	elseif shown.Slider then
+		name = ModShop.ById[categoryId].Label .. "  " .. math.round(self:SliderValue(categoryId) * 100) .. "%"
 	end
 	self.PickedName.Text = name
 	if not state then
@@ -858,8 +968,8 @@ function GarageMenu:RefreshFooter()
 		self.PickedState.Text = self.Message or "FITTED"
 		self.Action.Text = "FITTED"
 	elseif owned then
-		self.PickedState.Text = self.Message or (shown.Custom and "ANY COLOR, FREE" or "OWNED")
-		self.Action.Text = "FIT"
+		self.PickedState.Text = self.Message or (shown.Custom and "ANY COLOR, FREE" or shown.Slider and "FREE" or "OWNED")
+		self.Action.Text = shown.Slider and "SET" or "FIT"
 	elseif cash < shown.Price then
 		self.PickedState.Text = self.Message or string.format("$%s  -  NEED $%s MORE", UI.commas(shown.Price), UI.commas(shown.Price - cash))
 		self.Action.Text = "NOT ENOUGH CASH"

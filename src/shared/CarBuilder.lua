@@ -82,6 +82,8 @@ local function piece(source, info, manifest, tune, cframe, scale)
 	part.CFrame = cframe
 	if info.Role then
 		part:SetAttribute("Role", info.Role)
+	elseif info.Color == "Headlight" then
+		part:SetAttribute("Role", "Headlight") -- (CarVisuals switches it off with the key)
 	end
 	return part
 end
@@ -188,12 +190,16 @@ function CarBuilder.Build(carId, mods)
 	beams.Parent = body
 	weld(chassis, beams)
 
-	-- Underglow (a mod): thin LED strips hidden under the car, and the light they throw on
-	-- the road. (The first was one flat glowing slab: "looks like a flat rectangle"; the
-	-- second's strips were thick and ran under the sills, through the tires and wheel
-	-- wells. These sit inboard of the wheels, between the axles and behind the bumpers.)
+	-- Underglow (a mod): skinny LED strip lights along the bottom edge of the sills
+	-- (between the wheels) and under both bumpers, each shining down on the road; how
+	-- bright is the UnderglowStrength mod. History: one flat glowing slab ("looks like a
+	-- flat rectangle"); thick strips that ran through the tires and wheel wells; hidden
+	-- strips with point lights just under the floor, which lit the whole underside white
+	-- ("youve made the entire underside of the car under glow"). The user wants "skinny
+	-- strips, like led strip lights youd put in a bedroom". Only downward lights now.
 	if typeof(tune.Underglow) == "Color3" then
 		local c = tune.Underglow
+		local strength = tune.UnderglowStrength or 0.7
 		local strips = Instance.new("Model")
 		strips.Name = "Underglow"
 		strips.Parent = body
@@ -205,37 +211,23 @@ function CarBuilder.Build(carId, mods)
 			s.CFrame = CFrame.new(pos)
 			s.Material = Enum.Material.Neon
 			s.Color = c
+			s.Transparency = (1 - strength) * 0.5 -- (a dimmer strip glows less)
 			s.Parent = strips
 			weld(chassis, s)
-			return s
+			local light = Instance.new("SurfaceLight")
+			light.Face = Enum.NormalId.Bottom
+			light.Color = c
+			light.Brightness = 2 + 10 * strength
+			light.Range = 4 + 8 * strength
+			light.Angle = 160
+			light.Shadows = false
+			light.Parent = s
 		end
-		local y = 0.77 -- (just under the body's floor)
-		strip(Vector3.new(0.06, 0.06, 7.4), Vector3.new(-2.0, y, 0))
-		strip(Vector3.new(0.06, 0.06, 7.4), Vector3.new(2.0, y, 0))
-		strip(Vector3.new(3.6, 0.06, 0.06), Vector3.new(0, y, -7.3))
-		strip(Vector3.new(3.6, 0.06, 0.06), Vector3.new(0, y, 7.2))
-		local emitter = strip(Vector3.new(4, 0.05, 12), Vector3.new(0, y + 0.02, 0))
-		emitter.Name = "Light"
-		emitter.Transparency = 1
-		local light = Instance.new("SurfaceLight")
-		light.Face = Enum.NormalId.Bottom
-		light.Color = c
-		light.Brightness = 18
-		light.Range = 9
-		light.Angle = 170
-		light.Shadows = false
-		light.Parent = emitter
-		for _, z in { -5, 5 } do
-			local glow = Instance.new("PointLight")
-			glow.Color = c
-			glow.Brightness = 1.4 -- (2.5 tinted the whole car the glow color)
-			glow.Range = 9
-			glow.Shadows = false
-			local at = Instance.new("Attachment")
-			at.Position = Vector3.new(0, -0.3, z)
-			at.Parent = emitter
-			glow.Parent = at
-		end
+		local y = 0.72 -- (just under the body)
+		strip(Vector3.new(0.05, 0.05, 7.6), Vector3.new(-3.45, y, 0))
+		strip(Vector3.new(0.05, 0.05, 7.6), Vector3.new(3.45, y, 0))
+		strip(Vector3.new(5.2, 0.05, 0.05), Vector3.new(0, y, -8.3))
+		strip(Vector3.new(5.2, 0.05, 0.05), Vector3.new(0, y, 8.3))
 	end
 
 	-- the wheels: a hub on a Motor6D at the top of each spring, the tire and rim welded to it

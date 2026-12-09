@@ -30,6 +30,9 @@
         "StudioTime": {
           "$className": "RemoteEvent"
         },
+        "Headlights": {
+          "$className": "RemoteEvent"
+        },
         "Garage": {
           "$className": "RemoteFunction"
         }

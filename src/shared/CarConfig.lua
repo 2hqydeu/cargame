@@ -164,6 +164,7 @@ CarConfig.Mods = {
 	Paint = { Default = Color3.fromRGB(104, 58, 176) },
 	RimColor = { Default = Color3.fromRGB(200, 202, 208) },
 	Underglow = { Default = nil }, -- a Color3, or nil for none
+	UnderglowStrength = { Default = 0.7, Min = 0.2, Max = 1 }, -- how bright the underglow is
 	PaintFinish = { Default = "Stock" }, -- a key of CarConfig.Finishes
 	RimFinish = { Default = "Stock" }, -- a key of CarConfig.Finishes
 	HeadlightColor = { Default = nil }, -- a Color3, or nil for the car's own
@@ -200,6 +201,14 @@ CarConfig.Mods = {
 --                           0.35 the car kept its speed but ran wide of the line, "not
 --                           going in the direction I'm trying to drift" (round eight:
 --                           0.55, with more Grip to bend the path)
+--   Redirect, RedirectMax   at big angles the slide's momentum swings toward where the
+--   RedirectFrom, ...Full   nose points: from RedirectFrom degrees, fully by RedirectFull,
+--                           the path turns up to Redirect rad/s (at most RedirectMax
+--                           studs/s² sideways). Sideways friction alone bends the path
+--                           less and less as the car turns side-on (at 90° it only
+--                           brakes), so in round nine "im full sideways... still full
+--                           speed ahead going forwards"
+--   DeepScrubShare          ScrubShare from RedirectFull on: deep angles lose more speed
 -- Round six (2026-12-08: "you have to be at pretty high speeds to begin drifting", and
 -- the momentum didn't shift the right way next to CarX): drifts start from 10 km/h, and
 -- momentum is real sliding friction plus a push along the nose, instead of the path
@@ -250,6 +259,11 @@ CarConfig.DriftKit = {
 		MaxYawAccel = 7,
 		Push = 15,
 		ScrubShare = 0.55,
+		Redirect = 1.4,
+		RedirectMax = 45,
+		RedirectFrom = 35,
+		RedirectFull = 75,
+		DeepScrubShare = 0.75,
 	},
 }
 
@@ -300,6 +314,7 @@ function CarConfig.Tuned(carId, mods)
 	tune.Paint = get("Paint")
 	tune.RimColor = get("RimColor")
 	tune.Underglow = get("Underglow")
+	tune.UnderglowStrength = get("UnderglowStrength")
 	tune.PaintFinish = get("PaintFinish")
 	tune.RimFinish = get("RimFinish")
 	tune.HeadlightColor = get("HeadlightColor")

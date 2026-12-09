@@ -17,6 +17,7 @@ Controls.Actions = {
 	{ Action = "ShiftUp", Label = "SHIFT UP", Key = K.E, Pad = K.ButtonR1, Hud = true, ManualOnly = true },
 	{ Action = "ShiftDown", Label = "SHIFT DOWN", Key = K.Q, Pad = K.ButtonL1, Hud = true, ManualOnly = true },
 	{ Action = "EnterExit", Label = "GET IN / OUT", Key = K.F, Pad = K.ButtonX, Hud = true },
+	{ Action = "Headlights", Label = "HEADLIGHTS", Key = K.L, Pad = K.DPadRight, Hud = true },
 	-- the menus (also the buttons on the left, which show these keys)
 	{ Action = "CarsMenu", Label = "CARS MENU", Key = K.C, Pad = K.DPadDown },
 	{ Action = "GarageMenu", Label = "GARAGE MENU", Key = K.G, Pad = K.DPadLeft },

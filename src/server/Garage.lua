@@ -50,6 +50,10 @@ function Garage.Fit(player, categoryId, name, value)
 	if option.Custom and not color then
 		return false, "Pick a color"
 	end
+	local number = option.Slider and ModShop.CleanSlider(categoryId, value)
+	if option.Slider and not number then
+		return false, "Not a setting"
+	end
 	local car = carRecord(data, data.Selected)
 	local key = ModShop.Key(categoryId, name)
 	if option.Price > 0 and not car.Owned[key] then
@@ -59,8 +63,12 @@ function Garage.Fit(player, categoryId, name, value)
 		Progress.AddCash(player, -option.Price)
 		car.Owned[key] = true
 	end
-	car.Mods[categoryId] = color or option.Value
-	return true, option.Price > 0 and "Fitted" or "Back to stock"
+	if number then
+		car.Mods[categoryId] = number
+	else
+		car.Mods[categoryId] = color or option.Value
+	end
+	return true, (option.Price > 0 or option.Slider) and "Fitted" or "Back to stock"
 end
 
 return Garage

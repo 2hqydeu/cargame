@@ -555,21 +555,32 @@ function CarPhysics:Step(dt, input)
 			local function sideways(grip)
 				return right * (-math.sign(side) * math.min(grip, stopSide))
 			end
+			-- how deep the angle is, from RedirectFrom (0) to RedirectFull (1), fading out
+			-- again past side-on (going backwards is a spin, not a drift)
+			local degrees = math.deg(math.abs(slideAngle))
+			local deep = math.clamp((degrees - drift.RedirectFrom) / (drift.RedirectFull - drift.RedirectFrom), 0, 1)
+			deep = deep * deep * (3 - 2 * deep) * (1 - math.clamp((degrees - 95) / 25, 0, 1))
 			-- the part of the friction that slows the car (along its path) is cut to
-			-- ScrubShare: whole, wide drifts stopped dead
+			-- ScrubShare (whole, wide drifts stopped dead), less so at deep angles
 			local friction = sideways(drift.Grip + drift.OffThrottleGrip * (1 - throttle))
 			local slowing = path * friction:Dot(path)
-			friction += slowing * (drift.ScrubShare - 1)
+			local scrub = drift.ScrubShare + (drift.DeepScrubShare - drift.ScrubShare) * deep
+			friction += slowing * (scrub - 1)
 			-- (only as much push as the car is sideways: it makes up for the slide's drag,
 			-- it isn't extra power; at full strength straight on, drift mode out-ran the
 			-- regular car by 30 mph)
 			local push = look * (drift.Push * throttle * math.abs(math.sin(slideAngle)))
-			chassis:ApplyImpulse((friction + push) * mass * dt * blend)
+			-- at deep angles the momentum swings toward the nose (round nine: side-on, the
+			-- friction only braked, and the car slid straight on at speed)
+			local leftOfPath = up:Cross(path)
+			local noseSide = math.sign(look:Dot(leftOfPath))
+			local redirect = leftOfPath
+				* (noseSide * deep * math.min(spd * drift.Redirect, drift.RedirectMax) * (0.6 + 0.4 * throttle))
+			chassis:ApplyImpulse((friction + push + redirect) * mass * dt * blend)
 
 			-- how fast the path bends on the throttle (positive is turning left): the hold
 			-- turns the car that fast, so the angle stays put
-			local leftOfPath = up:Cross(flatVel.Unit)
-			local bend = (sideways(drift.Grip) + push):Dot(leftOfPath) / math.max(spd, 6)
+			local bend = (sideways(drift.Grip) + push + redirect):Dot(leftOfPath) / math.max(spd, 6)
 			bend = math.clamp(bend, -drift.MaxBend, drift.MaxBend)
 
 			-- (the hold fades in over the first HoldFade degrees, so swinging through

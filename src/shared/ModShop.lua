@@ -3,9 +3,10 @@
 -- owned (the stock look). Bought options are kept per car in the save, so switching
 -- back to one costs nothing.
 --
--- Colors are { r, g, b }. Kind says how the garage shows the options: Color (swatches)
--- or Choice (named buttons). A Color category's Custom option is the color picker:
--- bought once (per car), then any color is free; its value is the color picked.
+-- Colors are { r, g, b }. Kind says how the garage shows the options: Color (swatches),
+-- Choice (named buttons) or Slider (a free bar from Min to Max; its one option takes the
+-- number). A Color category's Custom option is the color picker: bought once (per car),
+-- then any color is free; its value is the color picked.
 --
 -- The garage's tabs (Tabs) each show one or more categories as sections under their
 -- Label (paint and its finish share a tab, so do the rims' color and finish).
@@ -120,6 +121,18 @@ ModShop.Categories = {
 		},
 	},
 	{
+		-- a slider, free: how bright the underglow is (0.2 to 1)
+		Id = "UnderglowStrength",
+		Label = "STRENGTH",
+		Kind = "Slider",
+		Min = 0.2,
+		Max = 1,
+		Step = 0.05,
+		Options = {
+			{ Name = "Strength", Slider = true, Price = 0 },
+		},
+	},
+	{
 		Id = "HeadlightColor",
 		Label = "HEADLIGHTS",
 		Kind = "Color",
@@ -183,7 +196,7 @@ ModShop.Tabs = {
 	{ Label = "PAINT", Sections = { "Paint", "PaintFinish" } },
 	{ Label = "RIM STYLE", Sections = { "Rims" } },
 	{ Label = "RIM COLOR", Sections = { "RimColor", "RimFinish" } },
-	{ Label = "UNDERGLOW", Sections = { "Underglow" } },
+	{ Label = "UNDERGLOW", Sections = { "Underglow", "UnderglowStrength" } },
 	{ Label = "HEADLIGHTS", Sections = { "HeadlightColor" } },
 	{ Label = "RIDE HEIGHT", Sections = { "RideHeight" } },
 	{ Label = "CAMBER", Sections = { "Camber" } },
@@ -240,6 +253,17 @@ function ModShop.CleanColor(value)
 		out[i] = math.clamp(math.round(n), 0, 255)
 	end
 	return out
+end
+
+-- A slider's value as it's saved: within its range, on its steps, or nil if it isn't a
+-- number.
+function ModShop.CleanSlider(categoryId, value)
+	local c = ModShop.ById[categoryId]
+	if not (c and c.Kind == "Slider") or type(value) ~= "number" or value ~= value then
+		return nil
+	end
+	local steps = math.round((math.clamp(value, c.Min, c.Max) - c.Min) / c.Step)
+	return c.Min + steps * c.Step
 end
 
 -- Which option a mod value is (the stock one when there's no value yet). A color that

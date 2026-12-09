@@ -28,7 +28,7 @@ local FLIP_TIME = 1.6 -- seconds on its side or roof (and nearly still) before i
 local SEND_EVERY = 0.1
 local ENTER_RANGE = 15 -- (the server allows 16)
 local PARKED = { Throttle = 0, Brake = 1, Steer = 0, Handbrake = true }
-local DRIVE_ACTIONS = { "Handbrake", "Transmission", "ShiftUp", "ShiftDown" }
+local DRIVE_ACTIONS = { "Handbrake", "Transmission", "ShiftUp", "ShiftDown", "Headlights" }
 
 local car, physics, center
 local driving = false
@@ -178,6 +178,8 @@ local function onDriveAction(action, state)
 			handbrake = true
 		elseif action == "Transmission" then
 			physics:ToggleAuto()
+		elseif action == "Headlights" then
+			remotes.Headlights:FireServer() -- (the server keeps it on the car, so everyone sees)
 		elseif action == "ShiftUp" then
 			worked = physics:ShiftUp()
 		elseif action == "ShiftDown" then

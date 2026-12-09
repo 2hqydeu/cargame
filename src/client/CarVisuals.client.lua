@@ -65,7 +65,7 @@ local function add(model)
 	if not chassis then
 		return
 	end
-	local d = { Model = model, Chassis = chassis, Wheels = {}, Lights = {}, Beams = {}, Steer = 0, Braking = 0, Engine = 0, Skid = 0 }
+	local d = { Model = model, Chassis = chassis, Wheels = {}, Lights = {}, Beams = {}, Heads = {}, Steer = 0, Braking = 0, Engine = 0, Skid = 0 }
 	for _, name in { "FL", "FR", "RL", "RR" } do
 		local hub = model:WaitForChild("Wheel" .. name, 10)
 		local motor = hub and hub:WaitForChild("Spring", 10)
@@ -87,6 +87,9 @@ local function add(model)
 			if p:IsA("BasePart") and p:GetAttribute("Role") == "Taillight" then
 				table.insert(d.Lights, { Part = p, Color = p.Color })
 				d.Braking = nil
+			elseif p:IsA("BasePart") and p:GetAttribute("Role") == "Headlight" then
+				table.insert(d.Heads, { Part = p, Material = p.Material })
+				d.BeamsOn, d.HeadsOff = nil, nil
 			elseif p:IsA("SpotLight") and p.Parent and p.Parent.Name == "HeadlightBeams" then
 				table.insert(d.Beams, p)
 				d.BeamsOn = nil
@@ -154,10 +157,21 @@ local function isNight()
 	return t < 6.3 or t > 17.7
 end
 
--- The lights: braking lights the taillights bright red; at night, while someone drives,
--- the taillights glow dim red and the headlights throw beams down the road.
-local function setLights(d, braking, night)
-	local level = braking and 2 or night and 1 or 0
+-- Whether a car's headlights are on: its Headlights attribute once the driver has used
+-- the key (CarService), else on at night only.
+local function headlightsOn(d, night)
+	local set = d.Model:GetAttribute("Headlights")
+	if set == nil then
+		return night
+	end
+	return set == true
+end
+
+-- The lights: braking lights the taillights bright red; with the headlights on, while
+-- someone drives, the taillights glow dim red and the headlights throw beams down the
+-- road. Switched off with the key, the headlights go dark (by default they glow by day).
+local function setLights(d, braking, lamps, off)
+	local level = braking and 2 or lamps and 1 or 0
 	if d.Braking ~= level then
 		d.Braking = level
 		for _, l in d.Lights do
@@ -165,10 +179,16 @@ local function setLights(d, braking, night)
 			l.Part.Color = level == 2 and Color3.fromRGB(255, 40, 40) or level == 1 and Color3.fromRGB(120, 14, 18) or l.Color
 		end
 	end
-	if d.BeamsOn ~= night then
-		d.BeamsOn = night
+	if d.BeamsOn ~= lamps then
+		d.BeamsOn = lamps
 		for _, b in d.Beams do
-			b.Enabled = night
+			b.Enabled = lamps
+		end
+	end
+	if d.HeadsOff ~= off then
+		d.HeadsOff = off
+		for _, h in d.Heads do
+			h.Part.Material = off and Enum.Material.SmoothPlastic or h.Material
 		end
 	end
 end
@@ -294,15 +314,16 @@ local function update(d, dt)
 	local radius = tune.Wheels.Radius
 	local travel = tune.Suspension.Travel
 	local steer
-	local night = isNight()
+	local lamps = headlightsOn(d, isNight())
+	local off = d.Model:GetAttribute("Headlights") == false
 	if mine then
 		steer = mine.SteerAngle
-		setLights(d, driven and (mine.Braking or mine.Handbrake), driven and night)
+		setLights(d, driven and (mine.Braking or mine.Handbrake), driven and lamps, off)
 	else
 		local want = driven and d.Model:GetAttribute("Steer") or 0
 		d.Steer += (want - d.Steer) * math.min(1, dt * 12)
 		steer = d.Steer
-		setLights(d, driven and d.Model:GetAttribute("Brake") == true, driven and night)
+		setLights(d, driven and d.Model:GetAttribute("Brake") == true, driven and lamps, off)
 	end
 	local camber = math.rad(tune.Camber or 0)
 	for i, w in d.Wheels do

@@ -277,11 +277,13 @@ local function spawnCar(player, carId, refresh)
 		look = look.Magnitude > 0.1 and look.Unit or Vector3.new(0, 0, -1)
 		spot = CFrame.lookAt(pivot.Position + Vector3.new(0, 1, 0), pivot.Position + Vector3.new(0, 1, 0) + look)
 	end
+	local headlights = old and old:GetAttribute("Headlights") -- (kept through a rebuild)
 	removeCar(player)
 	spot = spot or spawnSpot(player)
 	local mods = data.Cars[carId] and data.Cars[carId].Mods or {}
 	local car = CarBuilder.Build(carId, mods)
 	car.Name = "Car_" .. player.UserId
+	car:SetAttribute("Headlights", headlights)
 	car:SetAttribute("Owner", player.UserId)
 	car:SetAttribute("Home", spot)
 	car:PivotTo(spot)
@@ -364,6 +366,19 @@ if RunService:IsStudio() then
 		watch(player)
 	end
 end
+
+-- Headlights: the car's Headlights attribute is nil (on at night only) until the driver
+-- flips it with their key; CarVisuals draws it on every screen
+remotes.Headlights.OnServerEvent:Connect(function(player)
+	local car = cars[player]
+	if not (car and driving[player]) then
+		return
+	end
+	local set = car:GetAttribute("Headlights")
+	local clock = game:GetService("Lighting").ClockTime
+	local on = if set == nil then (clock < 6.3 or clock > 17.7) else set
+	car:SetAttribute("Headlights", not on)
+end)
 
 -- Studio only: flip the drift kit on your car (the client retunes on the attribute)
 remotes.StudioDrift.OnServerEvent:Connect(function(player)
