@@ -13,12 +13,19 @@ local folder = Instance.new("Folder")
 folder.Name = "CarMeshesLoading"
 folder.Parent = ReplicatedStorage
 
--- each car's own pack and its rim styles' pack go in one folder per car
+-- each car's own pack, the pack its wheels come from (if another car's) and its rim
+-- styles' pack go in one folder per car
 for _, module in CarModels:GetChildren() do
 	local data = require(module)
 	local meshes = Instance.new("Folder")
 	meshes.Name = module.Name
-	for _, id in { data.MeshAssetId, data.RimPackId } do
+	local ids = {}
+	for _, key in { "MeshAssetId", "WheelPackId", "RimPackId" } do
+		if data[key] then
+			table.insert(ids, data[key])
+		end
+	end
+	for _, id in ids do
 		local loaded
 		for attempt = 1, 3 do
 			local ok, result = pcall(InsertService.LoadAsset, InsertService, id)

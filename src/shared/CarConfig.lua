@@ -127,6 +127,25 @@ CarConfig.Cars = {
 	},
 }
 
+-- The coupe (CarModels/Coupe, CarArt/build_coupe.py): a second car, free for everyone
+-- (Progress gives every save one), on the starter car's frame, engine and tuning: only
+-- the body differs, so it drives exactly the same. (The user wants its shape redone
+-- completely later.)
+do
+	local function deep(t)
+		local out = {}
+		for k, v in t do
+			out[k] = type(v) == "table" and deep(v) or v
+		end
+		return out
+	end
+	local coupe = deep(CarConfig.Cars.Starter)
+	coupe.Name = "90s Coupe"
+	coupe.Model = "Coupe"
+	coupe.Order = 2
+	CarConfig.Cars.Coupe = coupe
+end
+
 -- Car sounds (CarVisuals plays them on every car). The engine is one steady recording:
 -- its pitch climbs from IdleSpeed at idle to RedlineSpeed at the redline, and it's
 -- IdleVolume of Volume off the throttle. Loop: the part of the file that loops (its first

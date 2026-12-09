@@ -32,6 +32,7 @@ local function defaults()
 		Selected = "Starter",
 		Cars = {
 			Starter = { Mods = {} },
+			Coupe = { Mods = {} }, -- (free: every save gets it, old ones too, when they load)
 		},
 		Stats = { Distance = 0, TopKmh = 0 },
 		Settings = { Units = "MPH", Keys = {} },
