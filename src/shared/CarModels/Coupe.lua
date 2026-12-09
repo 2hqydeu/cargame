@@ -2,10 +2,12 @@
 -- the ground midway between the axles, -Z forward, +X the car's right. It runs on the
 -- starter car's frame (same wheels, wheelbase and collision boxes), so its wheel meshes
 -- come from the starter car's pack (WheelPackId) and its rim styles from the rim pack.
--- The user wants the shape redone completely later: this is the first pass.
+-- Second version (2026-12-09): the first pass "looks legit identical to the already
+-- existing car", so the body was remodelled with curved surfaces, flared arches and
+-- smooth shading (the first pack was 129337285825865).
 
 return {
-	MeshAssetId = 129337285825865, -- the body (a Model asset)
+	MeshAssetId = 88594254014233, -- the body (a Model asset)
 	WheelPackId = 132611236173633, -- the starter car's pack, for Wheel_Tire, Wheel_Rim, Wheel_RimBack
 	MeshRotation = { 0, 180, 0 }, -- (the upload comes in turned round)
 
@@ -24,15 +26,15 @@ return {
 	},
 
 	Body = {
-		{ Name = "Coupe_Paint", Color = "Paint", Center = { 0, 2.845, 0.03 }, Size = { 7.56, 4.41, 17.74 } },
-		{ Name = "Coupe_Glass", Color = "Glass", Center = { 0, 3.875, 0.55 }, Size = { 6.52, 2.025, 9.0 }, Reflectance = 0.03 },
-		{ Name = "Coupe_Trim", Color = "Trim", Center = { 0, 2.762, 0.05 }, Size = { 7.4, 4.245, 18.0 } },
-		{ Name = "Coupe_Well", Color = "Well", Center = { 0, 1.582, -0.15 }, Size = { 7.34, 1.884, 13.148 } },
-		{ Name = "Coupe_Chrome", Color = "Chrome", Center = { 0, 1.483, 0.16 }, Size = { 5.895, 1.59, 17.92 }, Reflectance = 0.25 },
-		{ Name = "Coupe_Headlight", Color = "Headlight", Center = { 0, 1.93, -8.785 }, Size = { 5.799, 0.599, 0.05 }, Material = "Neon" },
-		{ Name = "Coupe_Fog", Color = "Fog", Center = { 0, 1.08, -8.835 }, Size = { 5.24, 0.2, 0.07 }, Material = "Neon" },
-		{ Name = "Coupe_Indicator", Color = "Indicator", Center = { 0, 1.9, 0.01 }, Size = { 6.64, 1.32, 17.74 } },
-		{ Name = "Coupe_Taillight", Color = "Taillight", Center = { 0, 2.52, 8.77 }, Size = { 6.64, 0.44, 0.18 }, Role = "Taillight" },
+		{ Name = "Coupe_Paint", Color = "Paint", Center = { 0, 2.845, 0.02 }, Size = { 8.185, 4.57, 18.0 } },
+		{ Name = "Coupe_Glass", Color = "Glass", Center = { 0, 3.955, 0.675 }, Size = { 6.673, 2.251, 9.35 }, Reflectance = 0.05 },
+		{ Name = "Coupe_Trim", Color = "Trim", Center = { 0, 2.649, 0.035 }, Size = { 8.096, 4.277, 18.15 } },
+		{ Name = "Coupe_Well", Color = "Well", Center = { 0, 1.607, -0.15 }, Size = { 7.395, 2.026, 13.34 } },
+		{ Name = "Coupe_Chrome", Color = "Chrome", Center = { 0, 1.386, 0.103 }, Size = { 5.84, 1.511, 18.134 }, Reflectance = 0.25 },
+		{ Name = "Coupe_Headlight", Color = "Headlight", Center = { 0, 1.862, -8.876 }, Size = { 5.74, 0.483, 0.204 }, Material = "Neon" },
+		{ Name = "Coupe_Fog", Color = "Fog", Center = { 0, 0.98, -9.0 }, Size = { 4.9, 0.16, 0.08 }, Material = "Neon" },
+		{ Name = "Coupe_Indicator", Color = "Indicator", Center = { 0, 1.773, 0.105 }, Size = { 6.174, 0.995, 18.01 } },
+		{ Name = "Coupe_Taillight", Color = "Taillight", Center = { 0, 2.385, 8.844 }, Size = { 6.371, 0.47, 0.512 }, Role = "Taillight" },
 	},
 
 	Wheel = {

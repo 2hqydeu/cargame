@@ -1,240 +1,426 @@
-# The starter car, take two: a 90s German sports coupe, after the user's references (an
-# E36-style coupe: long hood sloping to a low nose, quad round headlights in a dark band
-# across the front, a twin grille between them, a fast rear window, wide slim
-# taillights, black bumper strips). Our own car: no badges or logos, and the grille is
-# our own shape, not a copy of any maker's.
+# The coupe, take two (the user: the first pass "looks legit identical to the already
+# existing car... loose the simple plain boring ness"). A 90s German sports coupe after
+# the user's E36 references, modelled as real curved surfaces with smooth shading:
+#   * the lower body is lofted through key cross-sections (rocker, waist, a crease along
+#     the side, shoulder, deck), resampled densely and eased, with the wheel arches
+#     flaring out of the waist and cut round the wheels;
+#   * the glasshouse is its own loft with tumblehome; the windshield and rear window are
+#     its glass faces, the side windows are glass panels laid on it with exact outlines
+#     (the rear side window's back corner hooks forward at the bottom);
+#   * the front leans back into a dark headlight band with four round lamps and a twin
+#     grille, over a bumper with an intake, fog lights and a black lip; the rear has wide
+#     taillights wrapping the corners, a lip on the trunk, a black diffuser and twin tips.
+# Our own car: no badges or logos, and the grille is our own shape.
 #
-# Same frame as the first starter car, so the physics doesn't change: wheels at the same
-# places (front axle y = 5.4, rear y = -5.1, 2.92 out, radius 1.15), the same wheel mesh
-# (rim styles fit), the body inside the same collision boxes (CarConfig.Cars.Starter).
-# 1 Blender unit = 1 stud; the car faces +Y (Roblox -Z), +X is its right, the ground is
-# z = 0 and the origin is midway between the axles.
+# Same frame as the starter car (front axle y = 5.4, rear y = -5.1, wheels 2.92 out,
+# radius 1.15), so the physics and the wheel meshes (and rim styles) are shared.
+# 1 Blender unit = 1 stud; the car faces +Y (Roblox -Z), +X is its right, ground z = 0.
 #
 # Live Blender (MCP):  g = {"__file__": path, "__name__": "coupe"}; exec(open(path).read(), g)
-#                      g["build"](); g["export"]()
+#                      g["build"](); g["render_previews"](); g["export_body"]()
 import bpy, bmesh, math, os
-from mathutils import Vector
+from mathutils import Vector, Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "out")
+SCENE = "Coupe"
 
-# The helpers (Mesh, materials, the wheel, splitting by color) come from the first car's
-# script, so both cars share one wheel and one look.
+# (materials and the wheel come from the first car's script, so both share one wheel)
 _base_path = os.path.join(HERE, "build_starter_car.py")
 base = {"__file__": _base_path, "__name__": "starter_car_lib"}
 exec(open(_base_path).read(), base)
-Mesh, material, wheel, split_by_color = base["Mesh"], base["material"], base["wheel"], base["split_by_color"]
+material, wheel = base["material"], base["wheel"]
 COLORS = base["COLORS"]
-COLORS["Indicator"] = (255, 160, 40)
-COLORS["Fog"] = (255, 214, 90)
-COLORS["Chrome"] = (196, 200, 208)
-
+COLORS.update({"Indicator": (255, 160, 40), "Fog": (255, 214, 90), "Chrome": (196, 200, 208)})
 WHEEL_RADIUS, WHEEL_X = base["WHEEL_RADIUS"], base["WHEEL_X"]
 FRONT_AXLE, REAR_AXLE = base["FRONT_AXLE"], base["REAR_AXLE"]
-SCENE = "Coupe"
 
-# --- the body: cross-sections from nose to tail ----------------------------------------
-# y, bottom, shoulder (top of the side), deck (top in the middle), half width
-STATIONS = [
-    (8.84, 0.78, 1.36, 1.40, 3.30),   # the front bumper's face
-    (8.72, 0.66, 1.56, 1.60, 3.44),   # the bumper's top edge, under the light band
-    (8.56, 0.64, 2.24, 2.30, 3.50),   # the top of the nose (the light band sits here)
-    (8.25, 0.64, 2.40, 2.48, 3.56),
-    (7.40, 0.64, 2.60, 2.70, 3.60),   # the hood slopes gently down to the nose
-    (5.40, 0.64, 2.82, 2.93, 3.62),   # front axle
-    (2.75, 0.64, 2.97, 3.06, 3.62),   # windshield foot
-    (-2.00, 0.64, 3.04, 3.12, 3.62),
-    (-5.10, 0.64, 3.12, 3.20, 3.62),  # rear axle
-    (-7.90, 0.66, 3.18, 3.24, 3.54),
-    (-8.55, 0.76, 3.08, 3.14, 3.42),  # the trunk's back edge
-    (-8.74, 0.82, 2.86, 2.92, 3.34),  # the tail panel (taillights)
-    (-8.90, 0.86, 1.56, 1.60, 3.20),  # the rear bumper's face
+
+# --- a mesh builder with smooth shading ------------------------------------------------
+
+class Mesh:
+    def __init__(self):
+        self.verts, self.faces = [], []
+
+    def v(self, p):
+        self.verts.append(Vector(p))
+        return len(self.verts) - 1
+
+    def face(self, idx, color):
+        self.faces.append((list(idx), color))
+
+    def grid(self, rows, color_of, close=False):
+        """rows: lists of points of equal length (one per station). Faces between
+        neighbouring rows; color_of(i, j) picks each face's color."""
+        ids = [[self.v(p) for p in row] for row in rows]
+        n = len(rows[0])
+        last = n if close else n - 1
+        for i in range(len(rows) - 1):
+            for j in range(last):
+                k = (j + 1) % n
+                self.face([ids[i][j], ids[i][k], ids[i + 1][k], ids[i + 1][j]], color_of(i, j))
+        return ids
+
+    def make(self, name, collection, smooth_angle=34):
+        me = bpy.data.meshes.new(name)
+        bm = bmesh.new()
+        bv = [bm.verts.new(p) for p in self.verts]
+        colors = sorted({c for _, c in self.faces})
+        for idx, color in self.faces:
+            try:
+                f = bm.faces.new([bv[i] for i in idx])
+            except ValueError:
+                continue
+            f.material_index = colors.index(color)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(me)
+        bm.free()
+        for c in colors:
+            me.materials.append(material(c))
+        obj = bpy.data.objects.new(name, me)
+        collection.objects.link(obj)
+        smooth(obj, smooth_angle)
+        return obj
+
+
+def smooth(obj, angle):
+    for p in obj.data.polygons:
+        p.use_smooth = angle is not None
+    if angle is None:
+        return
+    try:
+        obj.data.set_sharp_from_angle(angle=math.radians(angle))
+    except Exception:
+        try:
+            obj.data.use_auto_smooth = True
+            obj.data.auto_smooth_angle = math.radians(angle)
+        except Exception:
+            pass
+
+
+def ease(a, b, t):
+    t = max(0.0, min(1.0, t))
+    t = t * t * (3 - 2 * t)
+    return a + (b - a) * t
+
+
+def keyed(keys, y):
+    """A value along the car from keyframes [(y, value), ...] (front to back), eased."""
+    if y >= keys[0][0]:
+        return keys[0][1]
+    for (ya, a), (yb, b) in zip(keys, keys[1:]):
+        if yb <= y <= ya:
+            return ease(a, b, (ya - y) / (ya - yb))
+    return keys[-1][1]
+
+
+# --- the lower body --------------------------------------------------------------------
+# Key cross-sections, front to back: y, bottom, waist z, crease z, shoulder z, deck z,
+# rocker half-width, waist half-width (the flares swell it at the axles), crease and
+# shoulder half-widths.
+KEYS = [
+    (8.98, 0.84, 1.00, 1.20, 1.30, 1.32, 2.60, 2.90, 2.94, 2.88),  # bumper nose
+    (8.88, 0.60, 1.00, 1.45, 1.55, 1.58, 2.98, 3.16, 3.20, 3.14),  # bumper face
+    (8.70, 0.56, 1.06, 2.04, 2.12, 2.16, 3.16, 3.33, 3.38, 3.33),  # top of the headlight band
+    (8.40, 0.56, 1.16, 2.24, 2.34, 2.40, 3.25, 3.47, 3.51, 3.44),
+    (7.50, 0.58, 1.30, 2.38, 2.52, 2.62, 3.30, 3.62, 3.60, 3.49),
+    (5.40, 0.62, 1.42, 2.48, 2.70, 2.86, 3.32, 3.76, 3.65, 3.50),  # front axle: the flare
+    (3.60, 0.62, 1.50, 2.55, 2.86, 2.98, 3.30, 3.56, 3.62, 3.48),
+    (0.00, 0.62, 1.50, 2.60, 2.98, 3.06, 3.28, 3.52, 3.62, 3.48),
+    (-3.20, 0.62, 1.52, 2.65, 3.05, 3.12, 3.30, 3.57, 3.63, 3.50),
+    (-5.10, 0.64, 1.55, 2.70, 3.10, 3.18, 3.32, 3.78, 3.67, 3.52),  # rear axle: the flare
+    (-7.20, 0.66, 1.60, 2.74, 3.14, 3.22, 3.30, 3.60, 3.62, 3.48),
+    (-8.40, 0.70, 1.62, 2.75, 3.13, 3.22, 3.22, 3.45, 3.50, 3.36),
+    (-8.85, 0.74, 1.60, 2.70, 3.00, 3.10, 3.05, 3.25, 3.30, 3.18),
+    (-9.02, 0.86, 1.50, 2.55, 2.76, 2.80, 2.82, 3.00, 3.05, 2.95),  # tail face
 ]
+FIELDS = ["zb", "zw", "zc", "zs", "zd", "wl", "ww", "wc", "ws"]
 
 
-def section(y, bottom, shoulder, deck, hw):
-    """One cross-section, round from the middle of the floor: a tucked rocker, the side
-    swelling slightly at the waist, a crisp shoulder, then the deck curving up to the
-    middle."""
+def body_at(y):
+    """The lower body's numbers at y (eased between the key sections)."""
+    return {name: keyed([(k[0], k[1 + f]) for k in KEYS], y) for f, name in enumerate(FIELDS)}
+
+
+def body_stations():
+    ys = []
+    for a, b in zip(KEYS, KEYS[1:]):
+        n = max(1, int(math.ceil((a[0] - b[0]) / 0.55)))
+        ys += [a[0] - (a[0] - b[0]) * i / n for i in range(n)]
+    ys.append(KEYS[-1][0])
+    return ys
+
+
+def body_section(y):
+    """One cross-section, round from the middle of the floor: under-floor edge, rocker,
+    the swelling waist, the crease, the shoulder, the deck curving up to the middle."""
+    s = body_at(y)
     half = [
-        (hw - 0.4, bottom),
-        (hw, bottom + 0.38),
-        (hw + 0.05, bottom + 1.05),
-        (hw, shoulder - 0.28),
-        (hw - 0.16, shoulder),
-        (hw - 0.75, deck - 0.03),
+        (s["wl"] - 0.35, s["zb"]),
+        (s["wl"], s["zb"] + 0.2),
+        (s["ww"] - 0.04, (s["zb"] + s["zw"]) / 2 + 0.05),
+        (s["ww"], s["zw"]),
+        ((s["ww"] + s["wc"]) / 2 + 0.03, (s["zw"] + s["zc"]) / 2),
+        (s["wc"], s["zc"]),
+        (s["ws"], s["zs"]),
+        (s["ws"] - 0.45, s["zd"] - 0.05),
+        (s["ws"] * 0.6, s["zd"]),
+        (s["ws"] * 0.25, s["zd"] + 0.04),
     ]
     right = [(x, y, z) for x, z in half]
     left = [(-x, y, z) for x, z in reversed(half)]
-    return [(0, y, bottom)] + right + [(0, y, deck)] + left
+    return [(0, y, s["zb"])] + right + [(0, y, s["zd"] + 0.05)] + left
 
 
 def lower_body(m):
-    loops = [[m.v(p) for p in section(*s)] for s in STATIONS]
-    n = len(loops[0])
-    for a, b in zip(loops, loops[1:]):
-        for k in range(n):
-            m.face([a[k], b[k], b[(k + 1) % n], a[(k + 1) % n]], "Paint")
-    m.face(list(reversed(loops[0])), "Paint")
-    m.face(loops[-1], "Paint")
+    rows = [body_section(y) for y in body_stations()]
+    ids = m.grid(rows, lambda i, j: "Paint", close=True)
+    for row, flip in ((ids[0], False), (ids[-1], True)):  # caps, fanned from the middle
+        n = len(row)
+        center = m.v(sum((m.verts[i] for i in row), Vector()) / n)
+        for j in range(n):
+            a, b = row[j], row[(j + 1) % n]
+            m.face([a, b, center] if not flip else [b, a, center], "Paint")
 
 
-def deck_at(y, column=2):
-    """The body's height at y: the deck (column 3) or the shoulder (column 2)."""
-    for a, b in zip(STATIONS, STATIONS[1:]):
-        if b[0] <= y <= a[0]:
-            t = (a[0] - y) / (a[0] - b[0])
-            return a[column] + (b[column] - a[column]) * t
-    return STATIONS[-1][column]
+# --- the glasshouse --------------------------------------------------------------------
+WS_FOOT, ROOF_FRONT, ROOF_BACK, REAR_FOOT = 4.0, 1.1, -2.35, -5.35
+ROOF = 5.02
+TOP_HALF = 2.42
 
 
-# --- the cabin -------------------------------------------------------------------------
-# The cabin's sides lean in from the belt line (BELT_HALF out) to the roof (ROOF_HALF).
-# A point on a side is (y, t): t = 0 on the belt line, 1 at the roof edge. Lines from the
-# belt up to the roof (belt y, roof y) mark the windshield's edge, the A-pillar's back,
-# the door glass's back, the small dark divider, the rear side window's top-back corner
-# and the rear window's edge. The rear side window's back edge hooks forward at the
-# bottom (KINK), the classic shape of a 90s German coupe's C-pillar.
-WINDSHIELD = (3.95, 1.25)
-A_BACK = (3.60, 0.97)
-DOOR_BACK = (-1.10, -0.80)
-QUARTER_FRONT = (-1.30, -1.00)
-QUARTER_TOP = (-3.10, -1.75)
-REAR_EDGE = (-5.05, -2.45)
-KINK = [(-2.92, 0.0), (-3.38, 0.32)]  # the window's bottom-back corner: (y, t)
-ROOF = 5.05
-BELT_HALF = 3.26
-ROOF_HALF = 2.42
-WINDOW_TOP = 0.92  # how far up the side the glass reaches (a thin roof rail)
+def belt_z(y):
+    return body_at(y)["zs"] - 0.02
 
 
-def side_point(side, y, t):
-    zb = deck_at(y, 2) - 0.04
-    x = BELT_HALF + (ROOF_HALF - BELT_HALF) * t
-    return (side * x, y, zb + (ROOF - zb) * t)
+def belt_half(y):
+    return keyed([(WS_FOOT, 3.18), (2.8, 3.32), (-3.0, 3.34), (REAR_FOOT, 3.24)], y)
 
 
-def line_point(side, line, t):
-    belt_y, roof_y = line
-    return side_point(side, belt_y + (roof_y - belt_y) * t, t)
+def top_z(y):
+    if y >= ROOF_FRONT:  # the windshield, bowed a little
+        t = (WS_FOOT - y) / (WS_FOOT - ROOF_FRONT)
+        z0 = belt_z(WS_FOOT) + 0.03
+        return z0 + (ROOF - z0) * (1 - (1 - t) ** 1.35)
+    if y <= ROOF_BACK:  # the rear window
+        t = (y - REAR_FOOT) / (ROOF_BACK - REAR_FOOT)
+        z0 = belt_z(REAR_FOOT) + 0.03
+        return z0 + (ROOF - z0) * (1 - (1 - t) ** 1.5)
+    t = (y - ROOF_BACK) / (ROOF_FRONT - ROOF_BACK)
+    return ROOF + 0.05 * math.sin(math.pi * t)  # (a slight crown front to back)
 
 
-def cabin(m):
-    T = WINDOW_TOP
+def top_half(y):
+    """How far out the roof edge (the top of the side) is: at the windshield and rear
+    window it runs out to the belt line at their feet (the A- and C-pillars)."""
+    if y >= ROOF_FRONT:
+        t = (WS_FOOT - y) / (WS_FOOT - ROOF_FRONT)
+        return belt_half(y) + (TOP_HALF - belt_half(y)) * t ** 0.8
+    if y <= ROOF_BACK:
+        t = (y - REAR_FOOT) / (ROOF_BACK - REAR_FOOT)
+        return belt_half(y) + (TOP_HALF - belt_half(y)) * t ** 0.8
+    return TOP_HALF
 
-    def poly(points, color):
-        m.face([m.v(p) for p in points], color)
+
+def side_point(side, y, t, out=0.0):
+    """A point on the glasshouse's side: t = 0 at the belt line, 1 at the roof edge
+    (the side bows out a little in between); out lifts it off the surface."""
+    zb, zt = belt_z(y), top_z(y)
+    wb, wt = belt_half(y), top_half(y)
+    x = wb + (wt - wb) * t + 0.07 * math.sin(math.pi * t)
+    z = zb + (zt - zb) * t
+    dx, dz = (wt - wb) + 0.07 * math.pi * math.cos(math.pi * t), (zt - zb)
+    length = math.hypot(dx, dz) or 1
+    nx, nz = dz / length, -dx / length
+    return (side * (x + nx * out), y, z + nz * out)
+
+
+SIDE_T = [0.0, 0.3, 0.6, 0.86, 1.0]  # rows up the side (to the roof edge)
+
+
+def glasshouse_section(y):
+    zt = top_z(y)
+    wt = top_half(y)
+    right = [side_point(1, y, t) for t in SIDE_T] + [(wt * 0.62, y, zt + 0.03), (wt * 0.28, y, zt + 0.05)]
+    right = [(belt_half(y) - 0.05, y, belt_z(y) - 0.3)] + right  # (a skirt down into the body)
+    # one loop from the left skirt up over the roof and down to the right skirt
+    left = [(-x, yy, z) for x, yy, z in right]
+    return left + [(0, y, zt + 0.06)] + list(reversed(right))
+
+
+def glasshouse_stations():
+    ys = []
+    for a, b, step in ((WS_FOOT, ROOF_FRONT, 0.3), (ROOF_FRONT, ROOF_BACK, 0.6), (ROOF_BACK, REAR_FOOT, 0.3)):
+        n = max(1, int(math.ceil((a - b) / step)))
+        ys += [a - (a - b) * i / n for i in range(n)]
+    ys.append(REAR_FOOT)
+    return ys
+
+
+def glasshouse(m):
+    ys = glasshouse_stations()
+    rows = [glasshouse_section(y) for y in ys]
+    n = len(rows[0])
+    side_cols = len(SIDE_T)  # (skirt + side rows on each side; the rest is the top)
+
+    def color(i, j):
+        y = (ys[i] + ys[i + 1]) / 2
+        on_top = side_cols <= j < n - 1 - side_cols
+        if on_top and (y > ROOF_FRONT + 0.01 or y < ROOF_BACK - 0.01):
+            return "Glass"
+        return "Paint"
+
+    ids = m.grid(rows, color)
+    for row, flip in ((ids[0], False), (ids[-1], True)):
+        center = m.v(sum((m.verts[i] for i in row), Vector()) / len(row))
+        for j in range(len(row) - 1):
+            a, b = row[j], row[j + 1]
+            m.face([a, b, center] if not flip else [b, a, center], "Paint")
+
+
+def side_windows(m):
+    """Glass laid on the glasshouse's sides: the door glass (its front follows the
+    A-pillar down to the mirror), a thin dark divider, and the rear side window, whose
+    back edge rakes down and hooks forward at the bottom."""
+    lift = 0.025
+
+    def panel(side, y0, y1, t_lo, t_hi, color, steps=10, rows=4):
+        grid = []
+        for i in range(steps + 1):
+            y = y0 + (y1 - y0) * i / steps
+            lo, hi = t_lo(y), t_hi(y)
+            grid.append([side_point(side, y, lo + (hi - lo) * k / rows, lift) for k in range(rows + 1)])
+        m.grid(grid, lambda i, j: color)
+
+    def quarter_hi(y):  # the back edge: rakes down from the top
+        return 0.86 if y > -2.25 else max(0.25, 0.86 - (-2.25 - y) / 1.1 * 0.61)
+
+    def quarter_lo(y):  # ...and hooks forward at the bottom
+        return 0.05 if y > -3.05 else min(0.25, 0.05 + (-3.05 - y) / 0.3 * 0.2)
 
     for side in (-1, 1):
-        L = lambda line, t: line_point(side, line, t)
-        P = lambda y, t: side_point(side, y, t)
-        k0, k1 = P(*KINK[0]), P(*KINK[1])
-        k2 = L(QUARTER_TOP, T)
-        poly([L(WINDSHIELD, 0), L(A_BACK, 0), L(A_BACK, 1), L(WINDSHIELD, 1)], "Paint")  # A-pillar
-        poly([L(A_BACK, 0), L(DOOR_BACK, 0), L(DOOR_BACK, T), L(A_BACK, T)], "Glass")  # door glass
-        poly([L(A_BACK, T), L(DOOR_BACK, T), L(DOOR_BACK, 1), L(A_BACK, 1)], "Paint")
-        poly([L(DOOR_BACK, 0), L(QUARTER_FRONT, 0), L(QUARTER_FRONT, T), L(DOOR_BACK, T)], "Trim")  # divider
-        poly([L(DOOR_BACK, T), L(QUARTER_FRONT, T), L(QUARTER_FRONT, 1), L(DOOR_BACK, 1)], "Paint")
-        poly([L(QUARTER_FRONT, 0), k0, k1, k2, L(QUARTER_FRONT, T)], "Glass")  # rear side window
-        poly([L(QUARTER_FRONT, T), k2, L(QUARTER_TOP, 1), L(QUARTER_FRONT, 1)], "Paint")
-        # the C-pillar, fanned from its bottom-back corner (it wraps round the kink)
-        r0 = L(REAR_EDGE, 0)
-        for a, b in ((L(REAR_EDGE, 1), L(QUARTER_TOP, 1)), (L(QUARTER_TOP, 1), k2), (k2, k1), (k1, k0)):
-            poly([r0, a, b], "Paint")
-    # the roof, the windshield and the rear window (each with a thin painted strip on top)
-    lines = [WINDSHIELD, A_BACK, DOOR_BACK, QUARTER_FRONT, QUARTER_TOP, REAR_EDGE]
-    for a, b in zip(lines, lines[1:]):
-        poly([line_point(-1, a, 1), line_point(1, a, 1), line_point(1, b, 1), line_point(-1, b, 1)], "Paint")
-    for line in (WINDSHIELD, REAR_EDGE):
-        poly([line_point(-1, line, 0), line_point(1, line, 0), line_point(1, line, WINDOW_TOP), line_point(-1, line, WINDOW_TOP)], "Glass")
-        poly([line_point(-1, line, WINDOW_TOP), line_point(1, line, WINDOW_TOP), line_point(1, line, 1), line_point(-1, line, 1)], "Paint")
+        panel(side, 3.82, -0.72, lambda y: 0.05, lambda y: 0.86, "Glass", steps=14)
+        panel(side, -0.72, -0.98, lambda y: 0.05, lambda y: 0.86, "Trim", steps=1)
+        panel(side, -0.98, -3.35, quarter_lo, quarter_hi, "Glass", steps=12)
 
 
 # --- the details -----------------------------------------------------------------------
 
-def disc_y(m, cx, cz, r, y0, y1, segments, color, start=0.0):
-    """A round lamp facing forward (along +Y), from y0 to y1."""
-    a, b = [], []
-    for s in range(segments):
-        t = start + 2 * math.pi * s / segments
-        x, z = cx + r * math.cos(t), cz + r * math.sin(t)
-        a.append((x, y0, z))
-        b.append((x, y1, z))
-    m.prism(a, b, color)
+def rounded_box(m, center, size, color, radius=0.06, turn=None):
+    """A box with chamfered edges (the hull of its corners pulled in by radius)."""
+    hx, hy, hz = (s / 2 for s in size)
+    r = min(radius, hx * 0.9, hy * 0.9, hz * 0.9)
+    pts = []
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for sz in (-1, 1):
+                for ox, oy, oz in ((r, 0, 0), (0, r, 0), (0, 0, r)):
+                    pts.append(Vector((sx * (hx - r + ox), sy * (hy - r + oy), sz * (hz - r + oz))))
+    if turn is not None:
+        pts = [turn @ p for p in pts]
+    pts = [p + Vector(center) for p in pts]
+    bm = bmesh.new()
+    for p in pts:
+        bm.verts.new(p)
+    bmesh.ops.convex_hull(bm, input=bm.verts)
+    lookup = {v: m.v(v.co) for v in bm.verts}
+    for f in bm.faces:
+        m.face([lookup[v] for v in f.verts], color)
+    bm.free()
 
 
-def mirrored(fn):
+def lamp(m, center, normal, radius, depth, color, segments=14):
+    """A round lamp (a short cylinder) facing along normal."""
+    n = Vector(normal).normalized()
+    u = n.cross(Vector((0, 0, 1)))
+    if u.length < 0.01:
+        u = Vector((1, 0, 0))
+    u.normalize()
+    w = n.cross(u).normalized()
+    c = Vector(center)
+    back = [c + (u * math.cos(2 * math.pi * k / segments) + w * math.sin(2 * math.pi * k / segments)) * radius for k in range(segments)]
+    ib = [m.v(p) for p in back]
+    ifr = [m.v(p + n * depth) for p in back]
+    for k in range(segments):
+        m.face([ib[k], ib[(k + 1) % segments], ifr[(k + 1) % segments], ifr[k]], color)
+    m.face(list(reversed(ib)), color)
+    m.face(ifr, color)
+
+
+def front_end(m):
+    # the band leans back between the bumper's top and the nose
+    a, b = KEYS[1], KEYS[2]
+    foot, top = Vector((0, a[0], a[4])), Vector((0, b[0], b[4]))
+    along = (top - foot).length
+    up = (top - foot).normalized()
+    normal = Vector((0, up.z, -up.y))  # forward and a little up
+    lean = Matrix((Vector((1, 0, 0)), up, normal)).transposed()
+
+    def on_band(x, s, out=0.02):
+        return foot + Vector((x, 0, 0)) + up * s + normal * out
+
+    rounded_box(m, on_band(0, along * 0.5, 0.0), (6.5, along * 0.95, 0.12), "Trim", 0.03, lean)
     for side in (-1, 1):
-        fn(side)
+        for cx, r in ((2.62, 0.25), (1.86, 0.23)):
+            c = on_band(side * cx, along * 0.5, 0.04)
+            lamp(m, c, normal, r + 0.05, 0.05, "Chrome")
+            lamp(m, c + normal * 0.02, normal, r, 0.06, "Headlight")
+        rounded_box(m, on_band(side * 0.5, along * 0.5, 0.06), (0.66, along * 0.82, 0.08), "Chrome", 0.06, lean)
+        rounded_box(m, on_band(side * 0.5, along * 0.5, 0.1), (0.5, along * 0.66, 0.05), "Trim", 0.04, lean)
+    # the bumper: an intake, fog lights, amber corners, a rubbing strip, a black lip
+    rounded_box(m, (0, 8.99, 0.98), (2.5, 0.1, 0.3), "Trim", 0.05)
+    for side in (-1, 1):
+        rounded_box(m, (side * 2.2, 8.97, 0.98), (0.62, 0.1, 0.24), "Trim", 0.04)
+        rounded_box(m, (side * 2.2, 9.0, 0.98), (0.5, 0.08, 0.16), "Fog", 0.04)
+        rounded_box(m, (side * 2.88, 8.76, 1.34), (0.42, 0.14, 0.13), "Indicator", 0.03, Matrix.Rotation(math.radians(-25 * side), 3, "Z"))
+    rounded_box(m, (0, 8.97, 1.36), (5.0, 0.08, 0.09), "Trim", 0.03)
+    rounded_box(m, (0, 8.62, 0.58), (6.0, 0.8, 0.14), "Trim", 0.05)
 
 
-def box_x(m, side, x0, x1, y0, y1, z0, z1, color):
-    """A box on one side of the car (x0, x1 measured outward from the middle)."""
-    lo, hi = sorted((side * x0, side * x1))
-    m.box((lo, y0, z0), (hi, y1, z1), color)
+def sides(m):
+    for side in (-1, 1):
+        rounded_box(m, (side * 3.33, -0.1, 0.72), (0.22, 7.0, 0.28), "Trim", 0.06)  # side skirt
+        rounded_box(m, (side * 3.565, 0.4, 1.56), (0.07, 6.2, 0.1), "Trim", 0.03)  # rubbing strip
+        rounded_box(m, (side * 3.6, -0.45, 2.64), (0.08, 0.5, 0.1), "Trim", 0.03)  # door handle
+        y0 = 3.45  # mirror: a stalk from the door and a rounded head
+        rounded_box(m, (side * 3.42, y0, 3.08), (0.32, 0.24, 0.14), "Paint", 0.05)
+        twist = Matrix.Rotation(math.radians(8 * side), 3, "Z")
+        rounded_box(m, (side * 3.78, y0 - 0.02, 3.28), (0.62, 0.32, 0.4), "Paint", 0.12, twist)
+        rounded_box(m, (side * 3.8, y0 - 0.19, 3.28), (0.5, 0.04, 0.3), "Trim", 0.04, twist)
 
 
-def details(m):
-    # FRONT. A dark band across the top of the nose with two round lamps each side and a
-    # twin grille in the middle; under it the bumper with a center intake, fog lights,
-    # amber corner indicators and a black lip.
-    m.box((-3.3, 8.55, 1.6), (3.3, 8.76, 2.25), "Trim")
-    def front(side):
-        for cx, r in ((2.6, 0.31), (1.82, 0.28)):
-            disc_y(m, side * cx, 1.93, r + 0.05, 8.74, 8.78, 12, "Chrome", start=math.pi / 12)
-            disc_y(m, side * cx, 1.93, r, 8.76, 8.81, 12, "Headlight", start=math.pi / 12)
-        box_x(m, side, 0.14, 0.9, 8.74, 8.80, 1.70, 2.18, "Chrome")  # grille surround
-        box_x(m, side, 0.22, 0.82, 8.79, 8.81, 1.76, 2.12, "Trim")
-        box_x(m, side, 2.05, 2.62, 8.80, 8.87, 0.98, 1.18, "Fog")
-        box_x(m, side, 2.8, 3.24, 8.78, 8.86, 1.24, 1.38, "Indicator")
-    mirrored(front)
-    m.box((-1.3, 8.80, 0.94), (1.3, 8.87, 1.24), "Trim")   # intake
-    m.box((-3.0, 8.30, 0.64), (3.0, 8.95, 0.82), "Trim")   # lip
-    m.box((-2.7, 8.82, 1.24), (2.7, 8.88, 1.34), "Trim")  # bumper strip
-
-    # SIDES. A black strip along the doors, black sills between the wheels, mirrors at
-    # the foot of the windshield, a door handle.
-    def side_bits(side):
-        box_x(m, side, 3.56, 3.70, -3.55, 3.85, 1.52, 1.70, "Trim")
-        box_x(m, side, 3.42, 3.66, -3.55, 3.85, 0.66, 0.92, "Trim")
-        m.prism([(side * 3.1, 3.58, 3.0), (side * 3.1, 3.98, 3.0), (side * 3.1, 3.90, 3.42), (side * 3.1, 3.62, 3.42)],
-                [(side * 3.78, 3.68, 3.04), (side * 3.78, 4.00, 3.04), (side * 3.78, 3.94, 3.36), (side * 3.78, 3.72, 3.36)], "Paint")
-        box_x(m, side, 3.60, 3.68, -0.55, -0.05, 2.55, 2.68, "Trim")
-    mirrored(side_bits)
-
-    # REAR. Wide slim taillights on the tail panel, a small lip on the trunk, the plate
-    # and a black diffuser in the bumper, twin exhaust tips on the left.
-    def rear(side):
-        box_x(m, side, 0.95, 3.32, -8.86, -8.68, 2.30, 2.74, "Taillight")
-        box_x(m, side, 0.95, 3.32, -8.87, -8.70, 2.22, 2.30, "Trim")
-        box_x(m, side, 2.6, 3.32, -8.88, -8.70, 2.40, 2.56, "Indicator")
-    mirrored(rear)
-    m.box((-0.95, -8.84, 2.30), (0.95, -8.70, 2.74), "Trim")      # between the lights
-    m.prism([(-3.2, -8.2, 3.18), (-3.2, -8.6, 3.06), (-3.2, -8.68, 3.30), (-3.2, -8.42, 3.34)],
-            [(3.2, -8.2, 3.18), (3.2, -8.6, 3.06), (3.2, -8.68, 3.30), (3.2, -8.42, 3.34)], "Paint")  # trunk lip, a wedge on the deck
-    m.box((-1.05, -8.97, 1.02), (1.05, -8.86, 1.48), "Trim")      # plate
-    m.box((-3.0, -9.05, 0.66), (3.0, -8.4, 0.86), "Trim")         # diffuser
-    exhaust(m)
+def rear_end(m):
+    y = KEYS[-1][0]
+    for side in (-1, 1):
+        rounded_box(m, (side * 1.8, y - 0.03, 2.38), (2.2, 0.1, 0.46), "Taillight", 0.04)
+        rounded_box(m, (side * 1.8, y - 0.05, 2.22), (2.1, 0.08, 0.1), "Indicator", 0.03)
+        rounded_box(m, (side * 3.02, -8.82, 2.4), (0.14, 0.5, 0.44), "Taillight", 0.04, Matrix.Rotation(math.radians(30 * side), 3, "Z"))
+    rounded_box(m, (0, y - 0.03, 2.38), (1.4, 0.08, 0.4), "Trim", 0.04)     # between the lights
+    rounded_box(m, (0, y - 0.04, 1.3), (2.0, 0.1, 0.46), "Trim", 0.04)      # plate
+    rounded_box(m, (0, -8.8, 0.74), (5.6, 0.6, 0.18), "Trim", 0.05)        # diffuser
+    rounded_box(m, (0, -8.55, 3.27), (6.3, 0.5, 0.1), "Paint", 0.05)        # a lip on the trunk
+    rounded_box(m, (0, y - 0.04, 1.75), (5.6, 0.08, 0.09), "Trim", 0.03)   # bumper strip
+    for x in (-2.15, -1.62):  # twin tips on the left
+        lamp(m, (x, -8.75, 0.78), (0, -1, 0), 0.15, 0.42, "Chrome", 12)
 
 
-def exhaust(m):
-    for x in (-2.15, -1.6):  # (the driver's side, -X)
-        a, b = [], []
-        for s in range(10):
-            t = 2 * math.pi * s / 10
-            a.append((x + 0.16 * math.cos(t), -8.75, 0.84 + 0.16 * math.sin(t)))
-            b.append((x + 0.16 * math.cos(t), -9.12, 0.84 + 0.16 * math.sin(t)))
-        m.prism(a, b, "Chrome")
+# --- wheel arches ----------------------------------------------------------------------
 
-
-def cut_wheel_arches(obj, collection, radius=WHEEL_RADIUS + 0.2):
-    """Round notches over the wheels, dark inside."""
+def cut_wheel_arches(obj, collection, radius=WHEEL_RADIUS + 0.27):
     cutters = []
     for y in (FRONT_AXLE, REAR_AXLE):
         for side in (-1, 1):
             m = Mesh()
-            m.disc(radius, 2.0, 4.2, 16, (0, y, WHEEL_RADIUS + 0.05), side, "Well", start=math.pi / 16)
-            cutters.append(m.make("Cutter", collection))
+            seg = 24
+            ring = [(y + radius * math.cos(2 * math.pi * k / seg), WHEEL_RADIUS + 0.05 + radius * math.sin(2 * math.pi * k / seg)) for k in range(seg)]
+            ia = [m.v((side * 1.9, yy, zz)) for yy, zz in ring]
+            ib = [m.v((side * 4.4, yy, zz)) for yy, zz in ring]
+            for k in range(seg):
+                m.face([ia[k], ia[(k + 1) % seg], ib[(k + 1) % seg], ib[k]], "Well")
+            m.face(ia, "Well")
+            m.face(list(reversed(ib)), "Well")
+            cutters.append(m.make("Cutter", collection, None))
     if "Well" not in [mt.name for mt in obj.data.materials]:
         obj.data.materials.append(material("Well"))
     for c in cutters:
@@ -256,6 +442,7 @@ def cut_wheel_arches(obj, collection, radius=WHEEL_RADIUS + 0.2):
         me = c.data
         bpy.data.objects.remove(c)
         bpy.data.meshes.remove(me)
+    smooth(obj, 34)
 
 
 # --- build -----------------------------------------------------------------------------
@@ -277,12 +464,8 @@ def fresh_scene():
 
 def preview_stage(scene, collection):
     m = Mesh()
-    m.box((-60, -60, -0.2), (60, 60, 0), "Trim")
-    m.make("Ground", collection)
-    # a 5-stud player for scale, beside the driver's door
-    m = Mesh()
-    m.box((-5.6, -0.5, 0), (-4.6, 0.5, 5.0), "RimBack")
-    m.make("PlayerForScale", collection)
+    m.face([m.v((-60, -60, 0)), m.v((60, -60, 0)), m.v((60, 60, 0)), m.v((-60, 60, 0))], "Trim")
+    m.make("CoupeGround", collection, None)
     sun = bpy.data.lights.new("CoupeSun", "SUN")
     sun.energy = 3.5
     sun.angle = 0.2
@@ -301,63 +484,88 @@ def preview_stage(scene, collection):
         bg.inputs[1].default_value = 0.9
 
 
-def join_into(body, extra):
-    """Adds extra's faces (with their materials) to body, and removes extra."""
-    names = [mt.name for mt in body.data.materials]
-    for mt in extra.data.materials:
-        if mt.name not in names:
-            body.data.materials.append(mt)
-            names.append(mt.name)
-    remap = [names.index(mt.name) for mt in extra.data.materials]
+def split_by_color(objs, collection, prefix="Coupe_"):
+    """Everything joined, then one object per material: Coupe_Paint, Coupe_Glass..."""
     bm = bmesh.new()
-    bm.from_mesh(body.data)
-    bm2 = bmesh.new()
-    bm2.from_mesh(extra.data)
-    for f in bm2.faces:
-        f.material_index = remap[f.material_index]
-    tmp = bpy.data.meshes.new("tmp")
-    bm2.to_mesh(tmp)
-    bm2.free()
-    bm.from_mesh(tmp)
-    bm.to_mesh(body.data)
+    mats = []
+    for o in objs:
+        names = [mt.name for mt in o.data.materials]
+        for name in names:
+            if name not in mats:
+                mats.append(name)
+        tmp = bmesh.new()
+        tmp.from_mesh(o.data)
+        remap = [mats.index(n) for n in names]
+        for f in tmp.faces:
+            f.material_index = remap[f.material_index] if f.material_index < len(remap) else 0
+        me = bpy.data.meshes.new("tmp")
+        tmp.to_mesh(me)
+        tmp.free()
+        bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+    out = []
+    for i, name in enumerate(mats):
+        part = bm.copy()
+        bmesh.ops.delete(part, geom=[f for f in part.faces if f.material_index != i], context="FACES")
+        if not part.faces:
+            part.free()
+            continue
+        for f in part.faces:
+            f.material_index = 0
+        old = bpy.data.objects.get(prefix + name)
+        if old:  # (a leftover from an earlier build, in another scene)
+            old.name = old.name + "_old"
+        me = bpy.data.meshes.new(prefix + name)
+        part.to_mesh(me)
+        part.free()
+        me.materials.append(material(name))
+        o = bpy.data.objects.new(prefix + name, me)
+        collection.objects.link(o)
+        smooth(o, 34 if name in ("Paint", "Glass", "Well") else 30)
+        out.append(o)
     bm.free()
-    bpy.data.meshes.remove(tmp)
-    me = extra.data
-    bpy.data.objects.remove(extra)
-    bpy.data.meshes.remove(me)
+    for o in objs:
+        me = o.data
+        bpy.data.objects.remove(o)
+        bpy.data.meshes.remove(me)
+    return out
 
 
-def build(details_fn=details):
+def build():
     scene = fresh_scene()
     car = bpy.data.collections["CoupeCar"]
     prev = bpy.data.collections["CoupePreview"]
     m = Mesh()
     lower_body(m)
-    body = m.make("CoupeBody", car)
+    body = m.make("CoupeLower", car)
     cut_wheel_arches(body, car)
-    extra = Mesh()
-    cabin(extra)
-    if details_fn:
-        details_fn(extra)
-    join_into(body, extra.make("CoupeExtra", car))
-    parts = split_by_color(body, car)
-    wheels = []
-    for (y, side, name) in ((FRONT_AXLE, 1, "Wheel_"), (FRONT_AXLE, -1, "CoupeFL_"), (REAR_AXLE, 1, "CoupeRR_"), (REAR_AXLE, -1, "CoupeRL_")):
+    g = Mesh()
+    glasshouse(g)
+    side_windows(g)
+    house = g.make("CoupeHouse", car)
+    d = Mesh()
+    front_end(d)
+    sides(d)
+    rear_end(d)
+    det = d.make("CoupeDetails", car, 30)
+    parts = split_by_color([body, house, det], car)
+    for (y, side, name) in ((FRONT_AXLE, 1, "CoupeFR_"), (FRONT_AXLE, -1, "CoupeFL_"), (REAR_AXLE, 1, "CoupeRR_"), (REAR_AXLE, -1, "CoupeRL_")):
         tire, rim, back = wheel((side * WHEEL_X, y, WHEEL_RADIUS), side)
-        col = car if name == "Wheel_" else prev
-        objs = [tire.make(name + "Tire", col), rim.make(name + "Rim", col), back.make(name + "RimBack", col)]
-        if name == "Wheel_":
-            wheels = objs
+        tire.make(name + "Tire", prev)
+        rim.make(name + "Rim", prev)
+        back.make(name + "RimBack", prev)
     preview_stage(scene, prev)
-    build.parts = parts + wheels
-    for o in build.parts:
-        print("mesh", o.name, len(o.data.polygons), "faces, center",
-              tuple(round(v, 3) for v in (sum((o.matrix_world @ Vector(b) for b in o.bound_box), Vector()) / 8)),
-              "size", tuple(round(d, 3) for d in o.dimensions))
-    return build.parts
+    build.parts = parts
+    for o in parts:
+        c = sum((o.matrix_world @ Vector(b) for b in o.bound_box), Vector()) / 8
+        dm = o.dimensions
+        # (in Roblox car space: Blender (x, y, z) is (x, z, -y))
+        print(o.name, len(o.data.polygons), "faces | center", (round(c.x, 3), round(c.z, 3), round(-c.y, 3)),
+              "size", (round(dm.x, 3), round(dm.z, 3), round(dm.y, 3)))
+    return parts
 
 
-def export(objects=None, name="Coupe"):
+def export_body(objects=None, name="Coupe"):
     objects = objects or build.parts
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT")
@@ -366,24 +574,26 @@ def export(objects=None, name="Coupe"):
     bpy.context.view_layer.objects.active = objects[0]
     path = os.path.join(OUT, name + ".fbx")
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"MESH"}, global_scale=0.01, apply_unit_scale=True,
-                             axis_forward="-Z", axis_up="Y", mesh_smooth_type="OFF", use_triangles=True,
+                             axis_forward="-Z", axis_up="Y", mesh_smooth_type="FACE", use_triangles=True,
                              bake_space_transform=True, path_mode="STRIP", add_leaf_bones=False)
     print("wrote", path, os.path.getsize(path))
     return path
 
 
-def render_previews(prefix="coupe_v1"):
-    """Front three-quarter, side and rear three-quarter shots into CarArt/, for the user."""
+def render_previews(prefix="coupe_v2", paint=(30, 84, 48)):
+    """Front three-quarter, side and rear three-quarter shots into CarArt/."""
     scene = bpy.data.scenes[SCENE]
+    lin = base["lin"]
+    mat = bpy.data.materials.get("Paint")
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Base Color"].default_value = (*[lin(c) for c in paint], 1)
+    bsdf.inputs["Roughness"].default_value = 0.3
     cam_data = bpy.data.cameras.get("CoupeCam") or bpy.data.cameras.new("CoupeCam")
     cam_data.lens = 45
     cam = bpy.data.objects.get("CoupeCam") or bpy.data.objects.new("CoupeCam", cam_data)
     if cam.name not in scene.collection.objects:
         scene.collection.objects.link(cam)
     scene.camera = cam
-    scale = bpy.data.objects.get("PlayerForScale")
-    if scale:
-        scale.hide_render = True
     try:
         scene.render.engine = "BLENDER_EEVEE_NEXT"
     except TypeError:
@@ -391,7 +601,7 @@ def render_previews(prefix="coupe_v1"):
     scene.render.resolution_x, scene.render.resolution_y = 1400, 800
     target = Vector((0, 0, 2.1))
     paths = []
-    for name, eye in (("front", Vector((15, 21, 6.5))), ("side", Vector((26, 0.5, 3.4))), ("rear", Vector((-16, -20, 7)))):
+    for name, eye in (("front", Vector((15, 21, 6.0))), ("side", Vector((26, 0.5, 3.0))), ("rear", Vector((-16, -20, 6.5)))):
         cam.location = eye
         cam.rotation_euler = (target - eye).to_track_quat("-Z", "Y").to_euler()
         path = os.path.join(HERE, f"{prefix}_{name}.png")
